@@ -46,3 +46,11 @@
 
 - 轉正式版（摘 `Beta`）前須將 `locales.js` 補齊全 18 語 UI，並依 `PERSONA-QA.md` 進行黑盒假人驗貨。
 - 2026 年度正式 `skjermingsrente` 將由 Skatteetaten 於 2027 年 1 月公布（已設 `LAW_META.reviewDue = '2027-01-15'`，逾期會自動顯示低調黃條提醒）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T16:07:04.629Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/no-ask-skatt（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/no-ask-skatt/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs no-ask-skatt --sync --queue` 投遞至 `webApps` 待合批收錄。
