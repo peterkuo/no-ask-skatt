@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="nb" data-region="NO">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="no-ask-skatt — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Norway Aksjesparekonto (ASK) & 37.84% share/dividend tax calculator (1.72 adjustment factor x 22% minus skjermingsfradrag). 100% local and offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="no-ask-skatt">
-  <meta property="og:description" content="no-ask-skatt — a simple offline counter for phones, tablets and desktops.">
-  <title>no-ask-skatt</title>
+  <meta property="og:title" content="NO ASK & 37.84% Share Tax">
+  <meta property="og:description" content="Calculate Norwegian ASK tax-free withdrawal headroom, skjermingsfradrag, and 37.84% share/dividend tax locally.">
+  <title>NO ASK &amp; 37.84% Share Tax</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,59 +25,310 @@
   <!-- /web:head -->
 </head>
 <body>
+  <div id="fatalBanner" class="fatal-banner" role="alert" hidden>
+    <p data-text="fatalMessage">Det oppstod en uventet feil. Tallene dine forblir lokale.</p>
+    <button id="fatalRecoverBtn" type="button" data-text="fatalRecover">Tilbakestill og last på nytt</button>
+  </div>
+
   <main>
-    <header>
-      <strong dir="ltr">no-ask-skatt</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+    <header class="app-header">
+      <div class="brand">
+        <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l7 3v5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z"/>
+          <path d="M8.5 14l2.5-2.5 2 1.8 3-3.3"/>
+        </svg>
+        <strong data-text="appTitle">ASK &amp; Skatt</strong>
+        <span class="region-pill" dir="ltr">NO</span>
+        <small class="meta-ver" dir="ltr"><span id="version"></span> · Beta <span class="byline">by TaiOne</span></small>
+      </div>
+      <button id="help" type="button" aria-label="Hjelp og innstillinger" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
-  </main>
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
+
+    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+      </svg>
+      <span id="lawReviewText"></span>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+
+    <nav class="tabs" role="tablist" aria-label="Visninger">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelCalc" data-text="tabCalc">Kalkulator</button>
+      <button id="tabAnalysis" type="button" role="tab" aria-selected="false" aria-controls="panelAnalysis" data-text="tabAnalysis">Resultat</button>
+      <button id="tabReport" type="button" role="tab" aria-selected="false" aria-controls="panelReport" data-text="tabReport">A4-rapport</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelCalc" class="panel is-active left-col" aria-labelledby="tabCalc">
+        <div id="mobileMiniResult" class="mini-strip tabular">
+          <div>
+            <span data-text="miniTaxLabel">Estimert skatt (37,84 %)</span>
+            <strong id="miniTaxVal" dir="ltr">0 kr</strong>
+          </div>
+          <div>
+            <span data-text="miniNetLabel">Netto utbetalt</span>
+            <strong id="miniNetVal" dir="ltr">0 kr</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h1 class="card-title" data-text="modeLabel">Kontotype</h1>
+              <p class="region-note" data-text="regionTag">Kun for Norge · Skatteetaten 2025–2026</p>
+            </div>
+            <span class="rate-pill tabular" dir="ltr">1,72 × 22 % = 37,84 %</span>
+          </div>
+
+          <div class="mode-switch" role="group" aria-labelledby="modeLabel">
+            <button id="modeAsk" type="button" class="seg-btn is-selected" data-text="modeAsk">Aksjesparekonto (ASK)</button>
+            <button id="modeDirect" type="button" class="seg-btn" data-text="modeDirect">Utbytte / aksje utenfor ASK</button>
+          </div>
+
+          <div id="askInputs" class="fields-stack">
+            <label class="field">
+              <span data-text="askMarketValue">Markedsverdi på ASK (NOK)</span>
+              <input id="askMarketValue" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="askCostBasis">Innskutt kapital / kostpris (NOK)</span>
+              <input id="askCostBasis" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="askSkjerming">Opparbeidet ubenyttet skjerming (NOK)</span>
+              <input id="askSkjerming" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field field-highlight">
+              <span data-text="askWithdrawal">Planlagt uttak fra ASK (NOK)</span>
+              <input id="askWithdrawal" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+          </div>
+
+          <div id="directInputs" class="fields-stack" hidden>
+            <div class="mode-switch sub-switch" role="group" aria-label="Inntektstype">
+              <button id="kindDividend" type="button" class="seg-btn is-selected" data-text="kindDividend">Utbytte (aksjeutbytte)</button>
+              <button id="kindSale" type="button" class="seg-btn" data-text="kindSale">Salg av enkeltaksje / fond</button>
+            </div>
+            <label class="field field-highlight">
+              <span data-text="directProceeds">Brutto utbytte / salgssum (NOK)</span>
+              <input id="directProceeds" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label id="directCostBasisWrap" class="field" hidden>
+              <span data-text="directCostBasis">Inngangsverdi / kjøpssum (NOK)</span>
+              <input id="directCostBasis" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="directSkjerming">Skjermingsfradrag (NOK)</span>
+              <input id="directSkjerming" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+          </div>
+
+          <div class="preset-bar" role="group" aria-label="Hurtigscenarioer">
+            <button id="presetSampleBtn" type="button" class="pill-btn" data-text="presetSample">Eksempel (380k uttak)</button>
+            <button id="presetTaxFreeBtn" type="button" class="pill-btn" data-text="presetTaxFree">Maks skattefritt uttak</button>
+            <button id="presetFullExitBtn" type="button" class="pill-btn" data-text="presetFullExit">Ta ut hele kontoen</button>
+            <button id="clearBtn" type="button" class="pill-btn btn-ghost-danger" data-text="clearBtn">Nullstill</button>
+          </div>
+
+          <details id="estimatorSec" class="collapse-sec">
+            <summary data-text="estimatorTitle">Estimer skjermingsfradrag &amp; unntak (valgfritt)</summary>
+            <div class="collapse-body">
+              <div class="est-grid">
+                <label class="field">
+                  <span data-text="estDeposit">Laveste innskudd per år (NOK)</span>
+                  <input id="estDeposit" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+                </label>
+                <label class="field">
+                  <span data-text="estYears">Antall hele år (31.12)</span>
+                  <input id="estYears" type="number" min="1" max="50" step="1" size="1" dir="ltr">
+                </label>
+                <label class="field">
+                  <span data-text="estRate">Skjermingsrente (%)</span>
+                  <input id="estRate" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+                </label>
+              </div>
+              <p class="hint-text" data-text="estRateHint">Offisiell sats: 3,9 % (2024) · 3,6 % (2025).</p>
+              <div class="est-apply-row">
+                <span class="tabular"><span data-text="estPreviewLabel">Estimert skjerming</span>: <strong id="estPreviewVal" dir="ltr">0 kr</strong></span>
+                <button id="applyEstBtn" type="button" class="btn-secondary" data-text="applyEstBtn">Bruk i skjerming</button>
+              </div>
+              <div id="askLossOptionWrap" class="loss-check-box">
+                <label class="check-row">
+                  <input id="askCloseLoss" type="checkbox">
+                  <span data-text="askCloseLossLabel">Avslutter og sletter hele ASK-kontoen (opphør med tap)</span>
+                </label>
+                <p class="hint-text" data-text="askCloseLossHint"></p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="panelAnalysis" class="panel right-col" aria-labelledby="tabAnalysis">
+        <div class="card result-card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="resultTitle">Skatteberegning</h2>
+            <span id="statusBadge" class="status-badge is-ok" data-text="badgePartialTax">Delvis skattefritt</span>
+          </div>
+
+          <p id="withdrawalWarn" class="inline-warn" hidden></p>
+
+          <div class="kpi-grid tabular">
+            <div class="kpi-box is-tax">
+              <span id="heroTaxTitle" data-text="heroTaxLabel">Skatt å betale</span>
+              <strong id="heroTaxVal" dir="ltr">0 kr</strong>
+              <small id="heroEffRate" dir="ltr">0,00 %</small>
+            </div>
+            <div class="kpi-box is-net">
+              <span data-text="heroNetLabel">Netto i hånden</span>
+              <strong id="heroNetVal" dir="ltr">0 kr</strong>
+            </div>
+            <div class="kpi-box">
+              <span data-text="heroFreeLabel">Skattefri uttaksramme</span>
+              <strong id="heroFreeVal" dir="ltr">0 kr</strong>
+            </div>
+          </div>
+
+          <div class="bar-wrap" id="compBarWrap">
+            <div class="comp-bar" aria-hidden="true">
+              <div id="barDeposit" class="seg-deposit"></div>
+              <div id="barSkjerming" class="seg-skjerming"></div>
+              <div id="barTaxable" class="seg-taxable"></div>
+            </div>
+            <div class="bar-legend tabular">
+              <span><i class="dot-deposit"></i><span><span data-text="barLegendDeposit">Innskudd</span>:</span> <b id="legDepositVal" dir="ltr">0 kr</b></span>
+              <span><i class="dot-skjerming"></i><span><span data-text="barLegendSkjerming">Skjerming</span>:</span> <b id="legSkjermingVal" dir="ltr">0 kr</b></span>
+              <span><i class="dot-taxable"></i><span><span data-text="barLegendTaxable">Skattepliktig</span>:</span> <b id="legTaxableVal" dir="ltr">0 kr</b></span>
+            </div>
+          </div>
+
+          <div class="steps-block">
+            <h3 class="sub-heading" data-text="stepHeading">Skatteetatens utregning (1,72 × 22 %)</h3>
+            <dl id="stepsList" class="steps-dl tabular"></dl>
+          </div>
+
+          <div class="compare-box">
+            <h3 class="sub-heading" data-text="compareHeading">ASK vs. vanlig aksjekonto</h3>
+            <p id="compareText" class="compare-copy"></p>
+            <div id="remainingAskRow" class="rem-grid tabular">
+              <div><span data-text="remValue">Restverdi</span><strong id="remValOut" dir="ltr">0 kr</strong></div>
+              <div><span data-text="remBasis">Rest innskudd</span><strong id="remBasisOut" dir="ltr">0 kr</strong></div>
+              <div><span data-text="remSkjerming">Rest skjerming</span><strong id="remSkjermOut" dir="ltr">0 kr</strong></div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="shareBtn" type="button" class="btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>
+              </svg>
+              <span data-text="shareTool">Del beregning</span>
+            </button>
+            <button id="printBtn" type="button" class="btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              <span data-text="printBtn">Skriv ut / PDF</span>
+            </button>
+            <button id="exportCsvBtn" type="button" class="btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span data-text="exportCsvBtn">Eksporter CSV</span>
+            </button>
+          </div>
+
+          <p class="disclaimer" data-text="disclaimer"></p>
+        </div>
+      </section>
+
+      <section id="panelReport" class="panel report-col" aria-labelledby="tabReport">
+        <article id="reportSheet" class="report-sheet" aria-label="A4 skatteoversikt">
+          <div class="rep-head">
+            <div>
+              <h2 data-text="reportHeading">A4 Skatteoversikt — Norge (ASK / 37,84 %)</h2>
+              <p class="rep-meta" data-text="reportRuleRef"></p>
+            </div>
+            <div class="rep-date tabular">
+              <span data-text="reportGenerated">Beregnet dato</span>: <strong id="reportDateVal" dir="ltr"></strong>
+            </div>
+          </div>
+          <table class="rep-table tabular">
+            <thead>
+              <tr>
+                <th data-text="reportColDesc">Post</th>
+                <th class="num" data-text="reportColVal">Beløp (NOK)</th>
+                <th data-text="reportColRule">Skatteregel</th>
+              </tr>
+            </thead>
+            <tbody id="reportBody"></tbody>
+          </table>
+          <p class="rep-disclaimer" data-text="disclaimer"></p>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Hjelp og innstillinger</h2>
+      <button id="close" aria-label="Lukk">×</button>
+    </form>
+
+    <div class="dialog-controls">
+      <div class="lang-row">
+        <label for="language" data-text="language">Språk</label>
+        <select id="language" aria-label="Language"></select>
+      </div>
+    </div>
+
+    <div class="guide-body">
+      <h3 data-text="guideTitle">Kort veiledning (Norge)</h3>
+      <p data-text-html="guideSection1"></p>
+      <p data-text-html="guideSection2"></p>
+      <p data-text-html="guideSection3"></p>
+      <p class="disclaimer" data-text="disclaimer"></p>
+      <div class="danger-zone">
+        <button id="resetAllBtn" type="button" class="btn-ghost-danger" data-text="resetAll">Tilbakestill alle lokale data</button>
+      </div>
+    </div>
+
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <button id="update" type="button" data-text="checkUpdate" hidden>Se etter oppdateringer og installer</button>
     <p data-text="browserUpdates"></p>
     <span id="updateStatus" role="status"></span>
     <a id="offline" href="./offline.html" download="no-ask-skatt.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      <span data-text="download">Last ned HTML for bruk uten nett</span> <small dir="ltr">Ctrl+S · ⌘S</small>
     </a>
     <p data-text="downloadHelp"></p>
     <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <summary data-text="pastTitle">Versjonshistorikk</summary>
+      <div class="current-version"><span data-text="pastCurrent">Gjeldende versjon</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
       <p data-text="pastHint"></p>
       <p id="versionNotice" role="status" hidden></p>
       <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Vis alle versjoner</button>
     </details>
     <h3>iPhone / iPad</h3>
     <p data-text="installApple"></p>
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=no-ask-skatt&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Se flere apper fra TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=no-ask-skatt&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Meld feil / forslag / ønske</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Angre</button>
+  </div>
 </body>
 </html>

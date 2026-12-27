@@ -1,7 +1,7 @@
 {
-  "name": "no-ask-skatt",
-  "short_name": "no-ask-skatt",
-  "lang": "en",
+  "name": "NO ASK & 37.84% Share Tax",
+  "short_name": "ASK Skatt",
+  "lang": "nb",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
