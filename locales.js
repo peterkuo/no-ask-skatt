@@ -128,7 +128,8 @@ const messages = {
     "checking": "Søker…",
     "latest": "Du har nyeste versjon.",
     "updated": "Oppdatering lagret. Aktiveres ved neste åpning.",
-    "updateFailed": "Oppdatering feilet. Prøv igjen når du er på nett."
+    "updateFailed": "Oppdatering feilet. Prøv igjen når du er på nett.",
+    "shareApp": "Del denne appen"
   },
   "en": {
     "name": "English",
@@ -256,7 +257,8 @@ const messages = {
     "checking": "Checking…",
     "latest": "Already up to date.",
     "updated": "Update saved. It will apply next time you open the app.",
-    "updateFailed": "Update failed. Try again when online."
+    "updateFailed": "Update failed. Try again when online.",
+    "shareApp": "Share this app"
   }
 };
 
