@@ -1,0 +1,2620 @@
+<!doctype html>
+<html lang="nb" data-region="NO">
+<head>
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Norway Aksjesparekonto (ASK) & 37.84% share/dividend tax calculator (1.72 adjustment factor x 22% minus skjermingsfradrag). 100% local and offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NO ASK & 37.84% Share Tax">
+  <meta property="og:description" content="Calculate Norwegian ASK tax-free withdrawal headroom, skjermingsfradrag, and 37.84% share/dividend tax locally.">
+  <title>NO ASK &amp; 37.84% Share Tax</title>
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #eceae0;
+  --ink: #223034;
+  --ink-muted: #546468;
+  --accent: #1b4d57;
+  --accent-ink: #ffffff;
+  --ok: #1f5c43;
+  --ok-bg: #e6f2ec;
+  --warn: #855613;
+  --warn-bg: #fbf0d9;
+  --warn-line: #e4c682;
+  --danger: #942b2b;
+  --danger-bg: #fae9e9;
+  --line: #d8d5ca;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 36px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(28px, 4svh, 52px); }
+}
+@media (max-width: 600px) {
+  :root { --top-gap: 10px; }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 14px; }
+}
+
+* { box-sizing: border-box; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media screen {
+  [hidden] { display: none !important; }
+}
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(20px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+}
+
+.fatal-banner {
+  width: min(100%, 72rem);
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+main {
+  width: min(100%, 70rem);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+  min-height: 44px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.brand-icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.brand strong {
+  font-size: 1.08rem;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.region-pill {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-muted);
+}
+
+.meta-ver {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.byline { opacity: 0.85; }
+
+@media (max-width: 440px) {
+  .brand { gap: 5px; }
+  .brand strong { font-size: 0.96rem; }
+  .meta-ver { font-size: 0.72rem; }
+  .tabs button { font-size: 0.84rem; }
+}
+
+@media (max-width: 959px) {
+  main { gap: 10px; }
+  #panelCalc .card { padding: 12px 14px; gap: 9px; }
+  .fields-stack { gap: 7px; }
+  .card-head { gap: 6px; }
+}
+
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  padding: 8px 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter 0.12s ease, background-color 0.12s ease;
+}
+
+button:active { filter: brightness(0.92); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#help {
+  padding: 0 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.law-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  color: var(--warn);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.law-banner svg { flex-shrink: 0; margin-top: 2px; }
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: 14px;
+}
+
+.tabs button {
+  background: transparent;
+  min-height: var(--tap-min);
+  padding: 6px 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border-radius: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 3px #00000014;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.panel { display: none; min-width: 0; }
+.panel.is-active {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+
+@media (min-width: 960px) {
+  .tabs { display: none; }
+  .workspace {
+    grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+  #panelCalc, #panelAnalysis {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-content: start;
+  }
+  #panelReport { display: none; }
+  .right-col {
+    position: sticky;
+    top: 14px;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+  }
+  .mini-strip { display: none !important; }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 15px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.card-title { margin: 0; font-size: 1.04rem; line-height: 1.3; }
+.region-note { margin: 2px 0 0; font-size: 0.8rem; color: var(--ink-muted); }
+
+.rate-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.seg-btn {
+  background: transparent;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 6px 8px;
+  min-height: var(--tap-min);
+  border-radius: 9px;
+  line-height: 1.25;
+}
+.seg-btn.is-selected {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 2px #00000014;
+}
+
+.fields-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+.field > span {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+input[type="text"], input[type="number"], select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.96rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-highlight input {
+  border-color: var(--accent);
+  background: #fcfcf8;
+  font-weight: 600;
+}
+
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.pill-btn {
+  flex: 1 1 auto;
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+.btn-ghost-danger {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.collapse-sec {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.collapse-sec summary {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+}
+.collapse-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 10px;
+}
+
+.est-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .est-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.hint-text {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.est-apply-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+
+.loss-check-box {
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: var(--tap-min);
+  cursor: pointer;
+}
+.check-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.mini-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.mini-strip div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.mini-strip span { font-size: 0.76rem; color: var(--ink-muted); }
+.mini-strip strong { font-size: 1.02rem; color: var(--accent); }
+
+.status-badge {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.status-badge.is-ok { background: var(--ok-bg); color: var(--ok); }
+.status-badge.is-partial { background: var(--warn-bg); color: var(--warn); }
+.status-badge.is-tax { background: var(--danger-bg); color: var(--danger); }
+
+.inline-warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.82rem;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 540px) {
+  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.kpi-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+}
+.kpi-box span { font-size: 0.77rem; color: var(--ink-muted); }
+.kpi-box strong { font-size: 1.16rem; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+.kpi-box small { font-size: 0.75rem; color: var(--ink-muted); }
+.kpi-box.is-tax { background: var(--warn-bg); border-color: var(--warn-line); }
+.kpi-box.is-tax strong { color: var(--warn); }
+.kpi-box.is-net { background: var(--ok-bg); border-color: #c2decb; }
+.kpi-box.is-net strong { color: var(--ok); }
+
+.bar-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.comp-bar {
+  height: 10px;
+  background: var(--surface-alt);
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+}
+.seg-deposit { height: 100%; background: var(--accent); transition: width 0.2s ease; }
+.seg-skjerming { height: 100%; background: #4f8c73; transition: width 0.2s ease; }
+.seg-taxable { height: 100%; background: #c57b27; transition: width 0.2s ease; }
+
+.bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+.bar-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.bar-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.dot-deposit { background: var(--accent); }
+.dot-skjerming { background: #4f8c73; }
+.dot-taxable { background: #c57b27; }
+
+.sub-heading {
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.steps-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.steps-dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.steps-dl > div:last-child { border-bottom: 0; font-weight: 700; color: var(--accent); }
+.steps-dl dt { color: var(--ink-muted); }
+.steps-dl dd { margin: 0; font-weight: 600; white-space: nowrap; }
+
+.compare-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.compare-copy {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.rem-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.rem-grid div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.rem-grid span { font-size: 0.74rem; color: var(--ink-muted); }
+.rem-grid strong { font-size: 0.88rem; }
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.action-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  flex: 1 1 10rem;
+}
+.btn-secondary {
+  background: var(--surface-alt);
+  color: var(--ink);
+  flex: 1 1 8rem;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.report-sheet {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.rep-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 8px;
+}
+.rep-head h2 { margin: 0; font-size: 1rem; }
+.rep-meta { margin: 2px 0 0; font-size: 0.8rem; color: var(--ink-muted); }
+.rep-date { font-size: 0.82rem; color: var(--ink-muted); }
+.rep-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.rep-table th, .rep-table td {
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.rep-table th.num, .rep-table td.num { text-align: end; white-space: nowrap; }
+.rep-table tr.is-total td { font-weight: 700; border-top: 2px solid var(--ink); }
+.rep-disclaimer { margin: 0; font-size: 0.76rem; color: var(--ink-muted); line-height: 1.4; }
+
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: #1c242759; }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dialog-head h2 { margin: 0; font-size: 1.15rem; }
+.dialog-controls {
+  margin-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lang-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lang-row label { font-weight: 600; flex: 0 0 auto; }
+.lang-row #language { flex: 1 1 auto; min-width: min(8rem, 100%); max-width: 100%; }
+
+.guide-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-block: 12px;
+}
+.guide-body h3 { margin: 0; font-size: 0.98rem; }
+.guide-body p { margin: 0; font-size: 0.88rem; line-height: 1.5; }
+.danger-zone { padding-top: 6px; }
+.danger-zone button { width: 100%; }
+
+#update[hidden] { display: none; }
+#update { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: var(--surface-alt); }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+#offline { display: block; margin-top: 10px; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--ink-muted); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--surface-alt); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; }
+#versions [hidden] { display: none; }
+
+dialog h3 { margin-bottom: 0.25rem; }
+dialog p { margin-top: 0.25rem; }
+dialog footer { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; font-size: 0.9rem; }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#toast {
+  display: none;
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top, 0px)) auto auto 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.9rem;
+  max-width: min(92vw, 26rem);
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  align-items: center;
+  gap: 10px;
+}
+#toast:popover-open, #toast.show { display: inline-flex; opacity: 1; }
+#toast.has-action { pointer-events: auto; }
+.toast-undo {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body {
+    background: #ffffff;
+    color: #000000;
+    padding: 0;
+    display: block;
+  }
+  .app-header, .tabs, #panelCalc, #panelAnalysis, #lawReviewBanner, #fatalBanner, #toast, dialog {
+    display: none !important;
+  }
+  .workspace { display: block; }
+  #panelReport {
+    display: block !important;
+    width: 100%;
+  }
+  .report-sheet {
+    border: 0;
+    padding: 0;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="fatalBanner" class="fatal-banner" role="alert" hidden>
+    <p data-text="fatalMessage">Det oppstod en uventet feil. Tallene dine forblir lokale.</p>
+    <button id="fatalRecoverBtn" type="button" data-text="fatalRecover">Tilbakestill og last på nytt</button>
+  </div>
+
+  <main>
+    <header class="app-header">
+      <div class="brand">
+        <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l7 3v5c0 4.8-3 8.9-7 10-4-1.1-7-5.2-7-10V6l7-3z"/>
+          <path d="M8.5 14l2.5-2.5 2 1.8 3-3.3"/>
+        </svg>
+        <strong data-text="appTitle">ASK &amp; Skatt</strong>
+        <span class="region-pill" dir="ltr">NO</span>
+        <small class="meta-ver" dir="ltr"><span id="version"></span> · Beta <span class="byline">by TaiOne</span></small>
+      </div>
+      <button id="help" type="button" aria-label="Hjelp og innstillinger" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+      </svg>
+      <span id="lawReviewText"></span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Visninger">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelCalc" data-text="tabCalc">Kalkulator</button>
+      <button id="tabAnalysis" type="button" role="tab" aria-selected="false" aria-controls="panelAnalysis" data-text="tabAnalysis">Resultat</button>
+      <button id="tabReport" type="button" role="tab" aria-selected="false" aria-controls="panelReport" data-text="tabReport">A4-rapport</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelCalc" class="panel is-active left-col" aria-labelledby="tabCalc">
+        <div id="mobileMiniResult" class="mini-strip tabular">
+          <div>
+            <span data-text="miniTaxLabel">Estimert skatt (37,84 %)</span>
+            <strong id="miniTaxVal" dir="ltr">0 kr</strong>
+          </div>
+          <div>
+            <span data-text="miniNetLabel">Netto utbetalt</span>
+            <strong id="miniNetVal" dir="ltr">0 kr</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h1 class="card-title" data-text="modeLabel">Kontotype</h1>
+              <p class="region-note" data-text="regionTag">Kun for Norge · Skatteetaten 2025–2026</p>
+            </div>
+            <span class="rate-pill tabular" dir="ltr">1,72 × 22 % = 37,84 %</span>
+          </div>
+
+          <div class="mode-switch" role="group" aria-labelledby="modeLabel">
+            <button id="modeAsk" type="button" class="seg-btn is-selected" data-text="modeAsk">Aksjesparekonto (ASK)</button>
+            <button id="modeDirect" type="button" class="seg-btn" data-text="modeDirect">Utbytte / aksje utenfor ASK</button>
+          </div>
+
+          <div id="askInputs" class="fields-stack">
+            <label class="field">
+              <span data-text="askMarketValue">Markedsverdi på ASK (NOK)</span>
+              <input id="askMarketValue" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="askCostBasis">Innskutt kapital / kostpris (NOK)</span>
+              <input id="askCostBasis" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="askSkjerming">Opparbeidet ubenyttet skjerming (NOK)</span>
+              <input id="askSkjerming" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field field-highlight">
+              <span data-text="askWithdrawal">Planlagt uttak fra ASK (NOK)</span>
+              <input id="askWithdrawal" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+          </div>
+
+          <div id="directInputs" class="fields-stack" hidden>
+            <div class="mode-switch sub-switch" role="group" aria-label="Inntektstype">
+              <button id="kindDividend" type="button" class="seg-btn is-selected" data-text="kindDividend">Utbytte (aksjeutbytte)</button>
+              <button id="kindSale" type="button" class="seg-btn" data-text="kindSale">Salg av enkeltaksje / fond</button>
+            </div>
+            <label class="field field-highlight">
+              <span data-text="directProceeds">Brutto utbytte / salgssum (NOK)</span>
+              <input id="directProceeds" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label id="directCostBasisWrap" class="field" hidden>
+              <span data-text="directCostBasis">Inngangsverdi / kjøpssum (NOK)</span>
+              <input id="directCostBasis" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="directSkjerming">Skjermingsfradrag (NOK)</span>
+              <input id="directSkjerming" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+            </label>
+          </div>
+
+          <div class="preset-bar" role="group" aria-label="Hurtigscenarioer">
+            <button id="presetSampleBtn" type="button" class="pill-btn" data-text="presetSample">Eksempel (380k uttak)</button>
+            <button id="presetTaxFreeBtn" type="button" class="pill-btn" data-text="presetTaxFree">Maks skattefritt uttak</button>
+            <button id="presetFullExitBtn" type="button" class="pill-btn" data-text="presetFullExit">Ta ut hele kontoen</button>
+            <button id="clearBtn" type="button" class="pill-btn btn-ghost-danger" data-text="clearBtn">Nullstill</button>
+          </div>
+
+          <details id="estimatorSec" class="collapse-sec">
+            <summary data-text="estimatorTitle">Estimer skjermingsfradrag &amp; unntak (valgfritt)</summary>
+            <div class="collapse-body">
+              <div class="est-grid">
+                <label class="field">
+                  <span data-text="estDeposit">Laveste innskudd per år (NOK)</span>
+                  <input id="estDeposit" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+                </label>
+                <label class="field">
+                  <span data-text="estYears">Antall hele år (31.12)</span>
+                  <input id="estYears" type="number" min="1" max="50" step="1" size="1" dir="ltr">
+                </label>
+                <label class="field">
+                  <span data-text="estRate">Skjermingsrente (%)</span>
+                  <input id="estRate" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr">
+                </label>
+              </div>
+              <p class="hint-text" data-text="estRateHint">Offisiell sats: 3,9 % (2024) · 3,6 % (2025).</p>
+              <div class="est-apply-row">
+                <span class="tabular"><span data-text="estPreviewLabel">Estimert skjerming</span>: <strong id="estPreviewVal" dir="ltr">0 kr</strong></span>
+                <button id="applyEstBtn" type="button" class="btn-secondary" data-text="applyEstBtn">Bruk i skjerming</button>
+              </div>
+              <div id="askLossOptionWrap" class="loss-check-box">
+                <label class="check-row">
+                  <input id="askCloseLoss" type="checkbox">
+                  <span data-text="askCloseLossLabel">Avslutter og sletter hele ASK-kontoen (opphør med tap)</span>
+                </label>
+                <p class="hint-text" data-text="askCloseLossHint"></p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="panelAnalysis" class="panel right-col" aria-labelledby="tabAnalysis">
+        <div class="card result-card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="resultTitle">Skatteberegning</h2>
+            <span id="statusBadge" class="status-badge is-ok" data-text="badgePartialTax">Delvis skattefritt</span>
+          </div>
+
+          <p id="withdrawalWarn" class="inline-warn" hidden></p>
+
+          <div class="kpi-grid tabular">
+            <div class="kpi-box is-tax">
+              <span id="heroTaxTitle" data-text="heroTaxLabel">Skatt å betale</span>
+              <strong id="heroTaxVal" dir="ltr">0 kr</strong>
+              <small id="heroEffRate" dir="ltr">0,00 %</small>
+            </div>
+            <div class="kpi-box is-net">
+              <span data-text="heroNetLabel">Netto i hånden</span>
+              <strong id="heroNetVal" dir="ltr">0 kr</strong>
+            </div>
+            <div class="kpi-box">
+              <span data-text="heroFreeLabel">Skattefri uttaksramme</span>
+              <strong id="heroFreeVal" dir="ltr">0 kr</strong>
+            </div>
+          </div>
+
+          <div class="bar-wrap" id="compBarWrap">
+            <div class="comp-bar" aria-hidden="true">
+              <div id="barDeposit" class="seg-deposit"></div>
+              <div id="barSkjerming" class="seg-skjerming"></div>
+              <div id="barTaxable" class="seg-taxable"></div>
+            </div>
+            <div class="bar-legend tabular">
+              <span><i class="dot-deposit"></i><span><span data-text="barLegendDeposit">Innskudd</span>:</span> <b id="legDepositVal" dir="ltr">0 kr</b></span>
+              <span><i class="dot-skjerming"></i><span><span data-text="barLegendSkjerming">Skjerming</span>:</span> <b id="legSkjermingVal" dir="ltr">0 kr</b></span>
+              <span><i class="dot-taxable"></i><span><span data-text="barLegendTaxable">Skattepliktig</span>:</span> <b id="legTaxableVal" dir="ltr">0 kr</b></span>
+            </div>
+          </div>
+
+          <div class="steps-block">
+            <h3 class="sub-heading" data-text="stepHeading">Skatteetatens utregning (1,72 × 22 %)</h3>
+            <dl id="stepsList" class="steps-dl tabular"></dl>
+          </div>
+
+          <div class="compare-box">
+            <h3 class="sub-heading" data-text="compareHeading">ASK vs. vanlig aksjekonto</h3>
+            <p id="compareText" class="compare-copy"></p>
+            <div id="remainingAskRow" class="rem-grid tabular">
+              <div><span data-text="remValue">Restverdi</span><strong id="remValOut" dir="ltr">0 kr</strong></div>
+              <div><span data-text="remBasis">Rest innskudd</span><strong id="remBasisOut" dir="ltr">0 kr</strong></div>
+              <div><span data-text="remSkjerming">Rest skjerming</span><strong id="remSkjermOut" dir="ltr">0 kr</strong></div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="shareBtn" type="button" class="btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>
+              </svg>
+              <span data-text="shareTool">Del beregning</span>
+            </button>
+            <button id="printBtn" type="button" class="btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              <span data-text="printBtn">Skriv ut / PDF</span>
+            </button>
+            <button id="exportCsvBtn" type="button" class="btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span data-text="exportCsvBtn">Eksporter CSV</span>
+            </button>
+          </div>
+
+          <p class="disclaimer" data-text="disclaimer"></p>
+        </div>
+      </section>
+
+      <section id="panelReport" class="panel report-col" aria-labelledby="tabReport">
+        <article id="reportSheet" class="report-sheet" aria-label="A4 skatteoversikt">
+          <div class="rep-head">
+            <div>
+              <h2 data-text="reportHeading">A4 Skatteoversikt — Norge (ASK / 37,84 %)</h2>
+              <p class="rep-meta" data-text="reportRuleRef"></p>
+            </div>
+            <div class="rep-date tabular">
+              <span data-text="reportGenerated">Beregnet dato</span>: <strong id="reportDateVal" dir="ltr"></strong>
+            </div>
+          </div>
+          <table class="rep-table tabular">
+            <thead>
+              <tr>
+                <th data-text="reportColDesc">Post</th>
+                <th class="num" data-text="reportColVal">Beløp (NOK)</th>
+                <th data-text="reportColRule">Skatteregel</th>
+              </tr>
+            </thead>
+            <tbody id="reportBody"></tbody>
+          </table>
+          <p class="rep-disclaimer" data-text="disclaimer"></p>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Hjelp og innstillinger</h2>
+      <button id="close" aria-label="Lukk">×</button>
+    </form>
+
+    <div class="dialog-controls">
+      <div class="lang-row">
+        <label for="language" data-text="language">Språk</label>
+        <select id="language" aria-label="Language"></select>
+      </div>
+    </div>
+
+    <div class="guide-body">
+      <h3 data-text="guideTitle">Kort veiledning (Norge)</h3>
+      <p data-text-html="guideSection1"></p>
+      <p data-text-html="guideSection2"></p>
+      <p data-text-html="guideSection3"></p>
+      <p class="disclaimer" data-text="disclaimer"></p>
+      <div class="danger-zone">
+        <button id="resetAllBtn" type="button" class="btn-ghost-danger" data-text="resetAll">Tilbakestill alle lokale data</button>
+      </div>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Se flere apper fra TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=no-ask-skatt&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Meld feil / forslag / ønske</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Angre</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// (A) Region-locked NO tool: full UI in Norwegian Bokmal (nb) and English (en); other languages fall back to en.
+const messages = {
+  "nb": {
+    "name": "Norsk (bokmål)",
+    "appTitle": "ASK & Skatt",
+    "regionTag": "Kun for Norge · Skatteetaten 2025–2026",
+    "language": "Språk",
+    "auto": "Automatisk",
+    "help": "Hjelp og innstillinger",
+    "close": "Lukk",
+    "shareTool": "Del beregning",
+    "shareDone": "Lenke og sammendrag delt.",
+    "shareCopied": "Lenke og resultat kopiert til utklippstavlen.",
+    "shareFailed": "Kunne ikke kopiere. Del nettadressen manuelt.",
+    "shareSummaryAsk": "Norsk ASK-uttak {withdrawal} → Skattefritt {taxFree} · Skatt {tax} (37,84 %) · Netto {net}.",
+    "shareSummaryDirect": "Norsk aksje/utbytte {proceeds} → Skatt {tax} (37,84 %) · Netto {net}.",
+    "lawReviewWarn": "Skatteåret for kontroll ({reviewDue}) er passert. Satsene for skjermingsrente eller oppjustering kan være oppdatert — sjekk Skatteetaten for siste offisielle tall. Kalkulatoren fungerer fortsatt som normalt.",
+    "tabCalc": "Kalkulator",
+    "tabAnalysis": "Resultat",
+    "tabReport": "A4-rapport",
+    "modeLabel": "Kontotype",
+    "modeAsk": "Aksjesparekonto (ASK)",
+    "modeDirect": "Utbytte / aksje utenfor ASK",
+    "directKindLabel": "Type inntekt",
+    "kindDividend": "Utbytte (aksjeutbytte)",
+    "kindSale": "Salg av enkeltaksje / fond",
+    "askMarketValue": "Markedsverdi på ASK (NOK)",
+    "askCostBasis": "Innskutt kapital / kostpris (NOK)",
+    "askSkjerming": "Opparbeidet ubenyttet skjerming (NOK)",
+    "askWithdrawal": "Planlagt uttak fra ASK (NOK)",
+    "directProceeds": "Brutto utbytte / salgssum (NOK)",
+    "directCostBasis": "Inngangsverdi / kjøpssum (NOK)",
+    "directSkjerming": "Skjermingsfradrag (NOK)",
+    "presetRowLabel": "Hurtigscenarioer",
+    "presetSample": "Eksempel (380k uttak)",
+    "presetTaxFree": "Maks skattefritt uttak",
+    "presetFullExit": "Ta ut hele kontoen",
+    "clearBtn": "Nullstill",
+    "undo": "Angre",
+    "clearedToast": "Tall nullstilt til 0 kr.",
+    "presetToast": "Scenario lastet.",
+    "restoredToast": "Forrige tall gjenopprettet.",
+    "estimatorTitle": "Estimer skjermingsfradrag & unntak (valgfritt)",
+    "estDeposit": "Laveste innskudd per år (NOK)",
+    "estYears": "Antall hele år (31.12)",
+    "estRate": "Skjermingsrente (%)",
+    "estRateHint": "Offisiell sats: 3,9 % (2024) · 3,6 % (2025). Sats for 2026 fastsettes i jan. 2027.",
+    "estPreviewLabel": "Estimert skjerming",
+    "applyEstBtn": "Bruk i skjerming",
+    "appliedEstToast": "Estimert skjerming ({amount}) lagt inn.",
+    "askCloseLossLabel": "Avslutter og sletter hele ASK-kontoen (opphør med tap)",
+    "askCloseLossHint": "Tap på ASK gir kun skattefradrag (37,84 %) når hele kontoen gjøres opp og avsluttes.",
+    "miniTaxLabel": "Estimert skatt (37,84 %)",
+    "miniNetLabel": "Netto utbetalt",
+    "resultTitle": "Skatteberegning",
+    "badgeTaxFree": "0 % skatt på uttak",
+    "badgePartialTax": "Delvis skattefritt",
+    "badgeTaxable": "37,84 % effektiv skatt",
+    "badgeLoss": "Fradragsberettiget tap",
+    "heroTaxLabel": "Skatt å betale",
+    "heroNetLabel": "Netto i hånden",
+    "heroFreeLabel": "Skattefri uttaksramme",
+    "heroLossSaveLabel": "Skatteverdi av tap (37,84 %)",
+    "withdrawalClampedWarn": "Planlagt uttak overstiger markedsverdien og er begrenset til {value} i beregningen.",
+    "barLegendDeposit": "Innskudd (skattefritt)",
+    "barLegendSkjerming": "Skjermingsfradrag",
+    "barLegendTaxable": "Skattepliktig gevinst",
+    "stepHeading": "Skatteetatens utregning (1,72 × 22 %)",
+    "stepFreeBasis": "1. Skattefritt av innskutt kapital",
+    "stepFreeSkjerming": "2. Skattefritt skjermingsfradrag",
+    "stepTaxableGain": "3. Skattepliktig gevinst",
+    "stepGrossedUp": "4. Oppjustert grunnlag (× 1,72)",
+    "stepFinalTax": "5. Skatt på alminnelig inntekt (22 %)",
+    "stepLossBase": "1. Realisert tap (kostpris − verdi)",
+    "stepLossGross": "2. Oppjustert tap (× 1,72)",
+    "stepLossCredit": "3. Skattefradrag (22 % av oppjustert)",
+    "compareHeading": "ASK vs. vanlig aksjekonto",
+    "compareAskText": "Inne på ASK betaler du 0 kr i skatt når du bytter fond eller mottar utbytte — {saved} forblir investert i markedet.",
+    "compareDirectText": "Utenfor ASK utløser hvert salg med gevinst og hvert utbytte {tax} i skatt umiddelbart, mens ASK utsetter skatten til uttak.",
+    "compareLossLocked": "Kontoen har urealisert tap ({loss}). Deluttak gir ikke tapsfradrag — kun full avslutning av ASK utløser fradraget.",
+    "remainingHeading": "Gjenstående på ASK etter uttak",
+    "remValue": "Restverdi",
+    "remBasis": "Rest innskudd",
+    "remSkjerming": "Rest skjerming",
+    "printBtn": "Skriv ut / PDF",
+    "exportCsvBtn": "Eksporter CSV",
+    "csvExported": "CSV lastet ned.",
+    "printToast": "Utskriftsdialog åpnet (kan lagres som PDF).",
+    "reportHeading": "A4 Skatteoversikt — Norge (ASK / 37,84 %)",
+    "reportGenerated": "Beregnet dato",
+    "reportRuleRef": "Regelverk: Skatteloven § 10-21 (ASK) · Oppjusteringsfaktor 1,72 × 22 % = 37,84 %",
+    "reportColDesc": "Post",
+    "reportColVal": "Beløp (NOK)",
+    "reportColRule": "Skatteregel",
+    "rowLoss": "Fradragsberettiget tap",
+    "rowTaxSaving": "Skatteverdi av tap (37,84 %)",
+    "disclaimer": "Merknad: Kun til lokal beregning og oversikt — ikke formell juridisk eller skattemessig rådgivning. Kilde: Skatteetaten (inntektsår 2025–2026: oppjusteringsfaktor 1,72 × 22 % = 37,84 %; skjermingsrente 2025: 3,6 %).",
+    "guideTitle": "Kort veiledning (Norge)",
+    "guideSection1": "<strong>Aksjesparekonto (ASK):</strong> Du kan ta ut <strong>innskutt kapital</strong> (kostpris) og opparbeidet <strong>skjermingsfradrag</strong> helt skattefritt først. Først når samlede uttak overstiger innskudd + skjerming, beskattes overskytende gevinst.",
+    "guideSection2": "<strong>37,84 % aksjeskatt (1,72 × 22 %):</strong> Skattepliktig aksjegevinst og utbytte utover skjermingsfradrag ganges med oppjusteringsfaktor <strong>1,72</strong> og skattlegges med <strong>22 %</strong> (effektiv sats <strong>37,84 %</strong>).",
+    "guideSection3": "<strong>100 % lokalt og privat:</strong> Alle tall beregnes lokalt i nettleseren din uten innsending til noen server.",
+    "resetAll": "Tilbakestill alle lokale data",
+    "resetDone": "Alle lokale data tilbakestilt.",
+    "fatalMessage": "Det oppstod en uventet feil. Tallene dine forblir lokale.",
+    "fatalRecover": "Tilbakestill og last på nytt",
+    "pastTitle": "Versjonshistorikk",
+    "pastCurrent": "Gjeldende versjon",
+    "pastHint": "Åpne en fast versjon i en ny fane med egne innstillinger, eller last ned HTML-filen. Gjeldende versjon forblir uendret.",
+    "openPast": "Åpne",
+    "savePast": "Last ned",
+    "pastAll": "Vis alle versjoner",
+    "pastLoading": "Laster…",
+    "pastEmpty": "Ingen eldre versjoner tilgjengelig.",
+    "pastUnavailable": "Sjekk internettforbindelsen og åpne versjonshistorikken på nytt.",
+    "installApple": "I Safari trykker du Del → Legg til på Hjem-skjerm → Legg til.",
+    "installAndroid": "I Chrome åpner du ⋮-menyen og velger Installer eller Legg til på startskjermen.",
+    "download": "Last ned HTML for bruk uten nett",
+    "browserUpdates": "Nettleseren ser etter oppdateringer hver gang du åpner siden.",
+    "updates": "For å oppdatere den installerte appen velger du «Se etter oppdateringer og installer». Den nye versjonen aktiveres neste gang du åpner appen.",
+    "downloadHelp": "Lagrer gjeldende versjon som en frittstående HTML-fil. Den installerte appen endres ikke. Last ned på nytt ved nyere versjon.",
+    "fixedVersion": "Denne HTML-filen oppdaterer seg ikke automatisk, selv med internett. Last den ned på nytt for å få en nyere versjon.",
+    "author": "TaiOne høres ut som Taiwan. Hvis disse små verktøyene gjør hverdagen litt enklere, håper jeg de også bringer Taiwan litt nærmere hjertet ditt.",
+    "feedback": "Meld feil / forslag / ønske",
+    "moreApps": "Se flere apper fra TaiOne ↗",
+    "checkUpdate": "Se etter oppdateringer og installer",
+    "checking": "Søker…",
+    "latest": "Du har nyeste versjon.",
+    "updated": "Oppdatering lagret. Aktiveres ved neste åpning.",
+    "updateFailed": "Oppdatering feilet. Prøv igjen når du er på nett."
+  },
+  "en": {
+    "name": "English",
+    "appTitle": "NO ASK Tax",
+    "regionTag": "Norway only · Skatteetaten 2025–2026",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help & Settings",
+    "close": "Close",
+    "shareTool": "Share calculation",
+    "shareDone": "Link and summary shared.",
+    "shareCopied": "Share link and summary copied to clipboard.",
+    "shareFailed": "Could not copy. Please share the URL manually.",
+    "shareSummaryAsk": "Norway ASK withdrawal {withdrawal} → Tax-free {taxFree} · Tax {tax} (37.84%) · Net {net}.",
+    "shareSummaryDirect": "Norway share/dividend {proceeds} → Tax {tax} (37.84%) · Net {net}.",
+    "lawReviewWarn": "Annual tax-rate review date ({reviewDue}) has passed. Check Skatteetaten for any updated skjermingsrente or adjustment factor. The calculator remains open for use.",
+    "tabCalc": "Calculator",
+    "tabAnalysis": "Breakdown",
+    "tabReport": "A4 Report",
+    "modeLabel": "Account type",
+    "modeAsk": "Aksjesparekonto (ASK)",
+    "modeDirect": "Share / Dividend (Outside ASK)",
+    "directKindLabel": "Income type",
+    "kindDividend": "Dividend (Utbytte)",
+    "kindSale": "Direct share / fund sale",
+    "askMarketValue": "ASK market value (NOK)",
+    "askCostBasis": "Net deposits / cost basis (NOK)",
+    "askSkjerming": "Unused skjermingsfradrag (NOK)",
+    "askWithdrawal": "Planned withdrawal (NOK)",
+    "directProceeds": "Gross dividend / sale proceeds (NOK)",
+    "directCostBasis": "Purchase cost basis (NOK)",
+    "directSkjerming": "Skjermingsfradrag allowance (NOK)",
+    "presetRowLabel": "Quick scenarios",
+    "presetSample": "Sample (380k withdrawal)",
+    "presetTaxFree": "Max tax-free withdrawal",
+    "presetFullExit": "Withdraw full account",
+    "clearBtn": "Clear",
+    "undo": "Undo",
+    "clearedToast": "Values cleared to 0 kr.",
+    "presetToast": "Scenario loaded.",
+    "restoredToast": "Previous values restored.",
+    "estimatorTitle": "Skjermingsfradrag estimator & exceptions (optional)",
+    "estDeposit": "Lowest annual deposit (NOK)",
+    "estYears": "Holding years (Dec 31)",
+    "estRate": "Skjermingsrente (%)",
+    "estRateHint": "Official rates: 3.9% (2024) · 3.6% (2025). 2026 rate is announced in Jan 2027.",
+    "estPreviewLabel": "Estimated allowance",
+    "applyEstBtn": "Apply to skjerming",
+    "appliedEstToast": "Estimated skjerming ({amount}) applied.",
+    "askCloseLossLabel": "Closing & terminating entire ASK account (opphør at loss)",
+    "askCloseLossHint": "ASK losses only trigger a 37.84% tax deduction when the entire ASK account is closed.",
+    "miniTaxLabel": "Estimated tax (37.84%)",
+    "miniNetLabel": "Net cash",
+    "resultTitle": "Tax Calculation",
+    "badgeTaxFree": "0% tax on withdrawal",
+    "badgePartialTax": "Partially tax-free",
+    "badgeTaxable": "37.84% effective rate",
+    "badgeLoss": "Deductible loss",
+    "heroTaxLabel": "Tax payable",
+    "heroNetLabel": "Net after tax",
+    "heroFreeLabel": "Tax-free headroom",
+    "heroLossSaveLabel": "Tax value of loss (37.84%)",
+    "withdrawalClampedWarn": "Planned withdrawal exceeds market value and is capped at {value} in the calculation.",
+    "barLegendDeposit": "Cost basis (tax-free)",
+    "barLegendSkjerming": "Skjermingsfradrag",
+    "barLegendTaxable": "Taxable gain",
+    "stepHeading": "Skatteetaten Formula (1.72 × 22%)",
+    "stepFreeBasis": "1. Tax-free return of deposits",
+    "stepFreeSkjerming": "2. Tax-free skjermingsfradrag",
+    "stepTaxableGain": "3. Taxable gain",
+    "stepGrossedUp": "4. Grossed-up tax base (× 1.72)",
+    "stepFinalTax": "5. Ordinary income tax (22%)",
+    "stepLossBase": "1. Realized loss (basis − value)",
+    "stepLossGross": "2. Grossed-up loss (× 1.72)",
+    "stepLossCredit": "3. Tax deduction value (22% of grossed-up)",
+    "compareHeading": "ASK vs. Standard Account",
+    "compareAskText": "Inside ASK you pay 0 kr tax when switching funds or receiving dividends — {saved} stays invested to compound.",
+    "compareDirectText": "Outside ASK, every profitable sale or dividend triggers {tax} immediate tax, whereas ASK defers tax until withdrawal.",
+    "compareLossLocked": "Account has an unrealized loss ({loss}). Partial withdrawals do not trigger a loss deduction — only closing the full ASK does.",
+    "remainingHeading": "Remaining in ASK after withdrawal",
+    "remValue": "Remaining value",
+    "remBasis": "Remaining deposits",
+    "remSkjerming": "Remaining skjerming",
+    "printBtn": "Print / PDF",
+    "exportCsvBtn": "Export CSV",
+    "csvExported": "CSV downloaded.",
+    "printToast": "Print dialog opened (save as PDF).",
+    "reportHeading": "A4 Tax Summary — Norway (ASK / 37.84%)",
+    "reportGenerated": "Calculated on",
+    "reportRuleRef": "Basis: Norwegian Tax Act § 10-21 (ASK) · Adjustment factor 1.72 × 22% = 37.84%",
+    "reportColDesc": "Line item",
+    "reportColVal": "Amount (NOK)",
+    "reportColRule": "Tax rule",
+    "rowLoss": "Deductible loss",
+    "rowTaxSaving": "Tax deduction value (37.84%)",
+    "disclaimer": "Disclaimer: For local calculation and planning only — not formal legal or tax advice. Source: Skatteetaten (2025–2026 rules: 1.72 adjustment factor × 22% = 37.84% effective rate; 2025 skjermingsrente: 3.6%).",
+    "guideTitle": "Quick Guide (Norway)",
+    "guideSection1": "<strong>Aksjesparekonto (ASK):</strong> Withdrawals first return your <strong>net deposits (cost basis)</strong> and accumulated <strong>skjermingsfradrag</strong> completely tax-free. Tax only applies once cumulative withdrawals exceed deposits + skjerming.",
+    "guideSection2": "<strong>37.84% Share & Dividend Tax:</strong> Taxable share gains and dividends above skjermingsfradrag are multiplied by the <strong>1.72</strong> adjustment factor (oppjusteringsfaktor) and taxed at <strong>22%</strong> ordinary income tax (= <strong>37.84%</strong>).",
+    "guideSection3": "<strong>100% Local & Private:</strong> All calculations run locally in your browser with zero server uploads.",
+    "resetAll": "Reset all local data",
+    "resetDone": "All local data reset.",
+    "fatalMessage": "An unexpected error occurred. Your numbers remain local.",
+    "fatalRecover": "Reset settings & reload",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "moreApps": "See other apps by TaiOne ↗",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'nb' || base === 'no' || base === 'nn') return 'nb';
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Norway Aksjesparekonto (ASK) & Share / Dividend Tax Engine
+// Effective rate: 22% alminnelig inntekt x 1.72 oppjusteringsfaktor = 37.84% (2025-2026)
+// All monetary amounts are stored and calculated in integer ore (1 NOK = 100 ore).
+
+const LAW_META = Object.freeze({
+  region: 'NO',
+  taxYear: '2025-2026',
+  effectiveFrom: '2025-01-01',
+  reviewDue: '2027-01-15',
+  authority: 'Skatteetaten',
+  officialUrl: 'https://www.skatteetaten.no/person/skatt/hjelp-til-riktig-skatt/aksjer-og-verdipapirer/aksjesparekonto/'
+});
+
+const OPPJUSTERING_NUM = 172;       // 1.72x
+const ALMINNELIG_PCT = 22;          // 22%
+const EFFECTIVE_RATE_BPS = 3784;    // 37.84% = 3784 / 10000
+const MAX_ORE = 10_000_000_000_000; // 100 billion NOK in ore
+
+const SKJERMINGSRENTE_PRESETS = Object.freeze({
+  '2024': 3.9,
+  '2025': 3.6,
+  '2026': 3.6
+});
+
+const SAMPLE_STATE = Object.freeze({
+  schemaVersion: 1,
+  mode: 'ask',
+  ask: Object.freeze({
+    marketValueOre: 52000000,   // 520,000 NOK
+    costBasisOre: 32000000,     // 320,000 NOK
+    unusedSkjermingOre: 2850000,// 28,500 NOK
+    withdrawalOre: 38000000,    // 380,000 NOK
+    closeAccountWithLoss: false
+  }),
+  direct: Object.freeze({
+    kind: 'dividend',           // 'dividend' | 'sale'
+    proceedsOre: 5000000,       // 50,000 NOK
+    costBasisOre: 0,
+    skjermingOre: 420000        // 4,200 NOK
+  }),
+  estimator: Object.freeze({
+    lowestDepositOre: 32000000,
+    years: 3,
+    ratePct: 3.6
+  })
+});
+
+function parseIsoUtc(isoDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+  if (!m) return null;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function isLawReviewDue(now = new Date()) {
+  const dueUtc = parseIsoUtc(LAW_META.reviewDue);
+  if (dueUtc === null) return false;
+  const dateObj = now instanceof Date ? now : new Date(now);
+  if (Number.isNaN(dateObj.getTime())) return false;
+  const todayUtc = Date.UTC(dateObj.getUTCFullYear(), dateObj.getUTCMonth(), dateObj.getUTCDate());
+  return todayUtc > dueUtc;
+}
+
+function clampOre(val, fallback = 0) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(MAX_ORE, Math.max(0, Math.round(n)));
+}
+
+function parseNokToOre(raw, fallback = 0) {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || raw < 0) return fallback;
+    return clampOre(raw * 100, fallback);
+  }
+  const cleaned = String(raw ?? '').replace(/(?:nok|kr)/gi, '').replace(/[\s\u00a0]/g, '').trim();
+  if (!cleaned) return 0;
+  let normalized = cleaned;
+  const hasComma = cleaned.includes(',');
+  const hasDot = cleaned.includes('.');
+  if (hasComma && hasDot) {
+    const lastDot = cleaned.lastIndexOf('.');
+    const lastComma = cleaned.lastIndexOf(',');
+    if (lastComma > lastDot) {
+      normalized = cleaned.replaceAll('.', '').replace(',', '.');
+    } else {
+      normalized = cleaned.replaceAll(',', '');
+    }
+  } else if (hasComma) {
+    if (/^\d{1,3}(,\d{3})+$/.test(cleaned) || (cleaned.match(/,/g) || []).length > 1) {
+      normalized = cleaned.replaceAll(',', '');
+    } else {
+      normalized = cleaned.replace(',', '.');
+    }
+  } else if (hasDot) {
+    if (/^\d{1,3}(\.\d{3})+$/.test(cleaned) || (cleaned.match(/\./g) || []).length > 1) {
+      normalized = cleaned.replaceAll('.', '');
+    }
+  }
+  const parsed = Number.parseFloat(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) return fallback;
+  return clampOre(parsed * 100, fallback);
+}
+
+function clampYears(val, fallback = 1) {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(50, Math.max(1, n));
+}
+
+function clampRatePct(val, fallback = 3.6) {
+  const cleaned = String(val ?? '').replace('%', '').replace(',', '.').trim();
+  const n = Number(cleaned);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return Math.min(25, Math.round(n * 100) / 100);
+}
+
+function normalizeState(input) {
+  const src = input && typeof input === 'object' ? input : {};
+  const askSrc = src.ask && typeof src.ask === 'object' ? src.ask : {};
+  const dirSrc = src.direct && typeof src.direct === 'object' ? src.direct : {};
+  const estSrc = src.estimator && typeof src.estimator === 'object' ? src.estimator : {};
+
+  return {
+    schemaVersion: 1,
+    mode: src.mode === 'direct' ? 'direct' : 'ask',
+    ask: {
+      marketValueOre: clampOre(askSrc.marketValueOre, SAMPLE_STATE.ask.marketValueOre),
+      costBasisOre: clampOre(askSrc.costBasisOre, SAMPLE_STATE.ask.costBasisOre),
+      unusedSkjermingOre: clampOre(askSrc.unusedSkjermingOre, SAMPLE_STATE.ask.unusedSkjermingOre),
+      withdrawalOre: clampOre(askSrc.withdrawalOre, SAMPLE_STATE.ask.withdrawalOre),
+      closeAccountWithLoss: Boolean(askSrc.closeAccountWithLoss)
+    },
+    direct: {
+      kind: dirSrc.kind === 'sale' ? 'sale' : 'dividend',
+      proceedsOre: clampOre(dirSrc.proceedsOre, SAMPLE_STATE.direct.proceedsOre),
+      costBasisOre: clampOre(dirSrc.costBasisOre, SAMPLE_STATE.direct.costBasisOre),
+      skjermingOre: clampOre(dirSrc.skjermingOre, SAMPLE_STATE.direct.skjermingOre)
+    },
+    estimator: {
+      lowestDepositOre: clampOre(estSrc.lowestDepositOre, SAMPLE_STATE.estimator.lowestDepositOre),
+      years: clampYears(estSrc.years, SAMPLE_STATE.estimator.years),
+      ratePct: clampRatePct(estSrc.ratePct, SAMPLE_STATE.estimator.ratePct)
+    }
+  };
+}
+
+// On ASK, unused skjerming is added to the skjermingsgrunnlag for subsequent years.
+function estimateSkjermingOre(lowestDepositOre, years, ratePct) {
+  let basis = clampOre(lowestDepositOre, 0);
+  const y = clampYears(years, 1);
+  const rateBps = Math.round(clampRatePct(ratePct, 3.6) * 100);
+  let totalSkjerming = 0;
+  for (let i = 0; i < y; i++) {
+    const annual = Math.round((basis + totalSkjerming) * rateBps / 10000);
+    totalSkjerming = clampOre(totalSkjerming + annual, totalSkjerming);
+  }
+  return totalSkjerming;
+}
+
+function calculateAsk(askInput) {
+  const marketValueOre = clampOre(askInput?.marketValueOre, 0);
+  const costBasisOre = clampOre(askInput?.costBasisOre, 0);
+  const unusedSkjermingOre = clampOre(askInput?.unusedSkjermingOre, 0);
+  const requestedWithdrawalOre = clampOre(askInput?.withdrawalOre, 0);
+  const closeAccountWithLoss = Boolean(askInput?.closeAccountWithLoss);
+
+  const withdrawalExceedsValue = requestedWithdrawalOre > marketValueOre;
+  const effectiveWithdrawalOre = Math.min(requestedWithdrawalOre, marketValueOre);
+
+  // First-in, first-out tax-free order on ASK: (1) cost basis, (2) accumulated skjerming.
+  const fromCostBasisOre = Math.min(effectiveWithdrawalOre, costBasisOre);
+  const afterCostBasisOre = effectiveWithdrawalOre - fromCostBasisOre;
+  const fromSkjermingOre = Math.min(afterCostBasisOre, unusedSkjermingOre);
+  const taxFreeUsedOre = fromCostBasisOre + fromSkjermingOre;
+  const taxableGainOre = Math.max(0, effectiveWithdrawalOre - taxFreeUsedOre);
+
+  const grossedUpOre = Math.round((taxableGainOre * OPPJUSTERING_NUM) / 100);
+  const taxOre = Math.round((taxableGainOre * EFFECTIVE_RATE_BPS) / 10000);
+  const netCashOre = effectiveWithdrawalOre - taxOre; // Exact conservation: netCashOre + taxOre === effectiveWithdrawalOre
+
+  const totalAccountGainOre = marketValueOre - costBasisOre;
+  const isAtLoss = marketValueOre < costBasisOre;
+  const isFullWithdrawal = marketValueOre > 0 && effectiveWithdrawalOre === marketValueOre;
+
+  // Deductible loss is only realized if the entire ASK is closed (opphor) at a net loss.
+  const deductibleLossOre = closeAccountWithLoss && isAtLoss && isFullWithdrawal
+    ? costBasisOre - marketValueOre
+    : 0;
+  const grossedUpLossOre = Math.round((deductibleLossOre * OPPJUSTERING_NUM) / 100);
+  const taxSavingFromLossOre = Math.round((deductibleLossOre * EFFECTIVE_RATE_BPS) / 10000);
+
+  const remainingValueOre = marketValueOre - effectiveWithdrawalOre;
+  const remainingCostBasisOre = costBasisOre - fromCostBasisOre;
+  const remainingSkjermingOre = unusedSkjermingOre - fromSkjermingOre;
+  const totalTaxFreeHeadroomOre = costBasisOre + unusedSkjermingOre;
+  const remainingTaxFreeHeadroomOre = remainingCostBasisOre + remainingSkjermingOre;
+
+  // Rebalancing comparison: tax saved by switching/reinvesting inside ASK vs selling outside ASK.
+  const fullAccountTaxableOre = Math.max(0, totalAccountGainOre - unusedSkjermingOre);
+  const outsideAskImmediateTaxOre = Math.round((fullAccountTaxableOre * EFFECTIVE_RATE_BPS) / 10000);
+  const withdrawalEffectivePct = effectiveWithdrawalOre > 0
+    ? (taxOre / effectiveWithdrawalOre) * 100
+    : 0;
+
+  return {
+    mode: 'ask',
+    marketValueOre,
+    costBasisOre,
+    unusedSkjermingOre,
+    requestedWithdrawalOre,
+    effectiveWithdrawalOre,
+    withdrawalExceedsValue,
+    closeAccountWithLoss,
+    fromCostBasisOre,
+    fromSkjermingOre,
+    taxFreeUsedOre,
+    taxableGainOre,
+    grossedUpOre,
+    taxOre,
+    netCashOre,
+    totalAccountGainOre,
+    isAtLoss,
+    isFullWithdrawal,
+    deductibleLossOre,
+    grossedUpLossOre,
+    taxSavingFromLossOre,
+    remainingValueOre,
+    remainingCostBasisOre,
+    remainingSkjermingOre,
+    totalTaxFreeHeadroomOre,
+    remainingTaxFreeHeadroomOre,
+    outsideAskImmediateTaxOre,
+    withdrawalEffectivePct
+  };
+}
+
+function calculateDirect(directInput) {
+  const kind = directInput?.kind === 'sale' ? 'sale' : 'dividend';
+  const proceedsOre = clampOre(directInput?.proceedsOre, 0);
+  const costBasisOre = kind === 'dividend' ? 0 : clampOre(directInput?.costBasisOre, 0);
+  const skjermingOre = clampOre(directInput?.skjermingOre, 0);
+
+  const rawGainOre = proceedsOre - costBasisOre;
+  let usedSkjermingOre = 0;
+  let taxableGainOre = 0;
+  let grossedUpOre = 0;
+  let taxOre = 0;
+  let netCashOre = proceedsOre;
+  let deductibleLossOre = 0;
+  let grossedUpLossOre = 0;
+  let taxSavingFromLossOre = 0;
+
+  if (rawGainOre >= 0) {
+    usedSkjermingOre = Math.min(rawGainOre, skjermingOre);
+    taxableGainOre = rawGainOre - usedSkjermingOre;
+    grossedUpOre = Math.round((taxableGainOre * OPPJUSTERING_NUM) / 100);
+    taxOre = Math.round((taxableGainOre * EFFECTIVE_RATE_BPS) / 10000);
+    netCashOre = proceedsOre - taxOre; // Exact conservation: netCashOre + taxOre === proceedsOre
+  } else {
+    deductibleLossOre = Math.abs(rawGainOre);
+    grossedUpLossOre = Math.round((deductibleLossOre * OPPJUSTERING_NUM) / 100);
+    taxSavingFromLossOre = Math.round((deductibleLossOre * EFFECTIVE_RATE_BPS) / 10000);
+    netCashOre = proceedsOre;
+  }
+
+  const unusedCarryforwardSkjermingOre = rawGainOre >= 0
+    ? Math.max(0, skjermingOre - usedSkjermingOre)
+    : skjermingOre;
+
+  // What if the exact same dividend or gain occurred inside an ASK without withdrawal?
+  const askDeferredTaxOre = taxOre;
+  const effectivePct = proceedsOre > 0 ? (taxOre / proceedsOre) * 100 : 0;
+
+  return {
+    mode: 'direct',
+    kind,
+    proceedsOre,
+    costBasisOre,
+    skjermingOre,
+    rawGainOre,
+    usedSkjermingOre,
+    unusedCarryforwardSkjermingOre,
+    taxableGainOre,
+    grossedUpOre,
+    taxOre,
+    netCashOre,
+    deductibleLossOre,
+    grossedUpLossOre,
+    taxSavingFromLossOre,
+    askDeferredTaxOre,
+    effectivePct
+  };
+}
+
+function evaluateState(stateInput) {
+  const state = normalizeState(stateInput);
+  const ask = calculateAsk(state.ask);
+  const direct = calculateDirect(state.direct);
+  const estimatedSkjermingOre = estimateSkjermingOre(
+    state.estimator.lowestDepositOre,
+    state.estimator.years,
+    state.estimator.ratePct
+  );
+  return {
+    state,
+    active: state.mode === 'ask' ? ask : direct,
+    ask,
+    direct,
+    estimatedSkjermingOre
+  };
+}
+
+function encodeHashState(stateInput) {
+  const s = normalizeState(stateInput);
+  const params = new URLSearchParams();
+  params.set('m', s.mode);
+  if (s.mode === 'ask') {
+    params.set('mv', String(Math.round(s.ask.marketValueOre / 100)));
+    params.set('cb', String(Math.round(s.ask.costBasisOre / 100)));
+    params.set('sk', String(Math.round(s.ask.unusedSkjermingOre / 100)));
+    params.set('wd', String(Math.round(s.ask.withdrawalOre / 100)));
+    if (s.ask.closeAccountWithLoss) params.set('cl', '1');
+  } else {
+    params.set('dk', s.direct.kind);
+    params.set('pr', String(Math.round(s.direct.proceedsOre / 100)));
+    params.set('dc', String(Math.round(s.direct.costBasisOre / 100)));
+    params.set('ds', String(Math.round(s.direct.skjermingOre / 100)));
+  }
+  return '#' + params.toString();
+}
+
+function decodeHashState(hashStr, fallbackState = SAMPLE_STATE) {
+  const raw = String(hashStr || '').replace(/^#/, '').trim();
+  if (!raw) return null;
+  try {
+    const params = new URLSearchParams(raw);
+    const mode = params.get('m');
+    if (mode !== 'ask' && mode !== 'direct') return null;
+    const next = normalizeState(fallbackState);
+    next.mode = mode;
+    if (mode === 'ask') {
+      if (params.has('mv')) next.ask.marketValueOre = parseNokToOre(params.get('mv'), next.ask.marketValueOre);
+      if (params.has('cb')) next.ask.costBasisOre = parseNokToOre(params.get('cb'), next.ask.costBasisOre);
+      if (params.has('sk')) next.ask.unusedSkjermingOre = parseNokToOre(params.get('sk'), next.ask.unusedSkjermingOre);
+      if (params.has('wd')) next.ask.withdrawalOre = parseNokToOre(params.get('wd'), next.ask.withdrawalOre);
+      next.ask.closeAccountWithLoss = params.get('cl') === '1';
+    } else {
+      next.direct.kind = params.get('dk') === 'sale' ? 'sale' : 'dividend';
+      if (params.has('pr')) next.direct.proceedsOre = parseNokToOre(params.get('pr'), next.direct.proceedsOre);
+      if (params.has('dc')) next.direct.costBasisOre = parseNokToOre(params.get('dc'), next.direct.costBasisOre);
+      if (params.has('ds')) next.direct.skjermingOre = parseNokToOre(params.get('ds'), next.direct.skjermingOre);
+    }
+    return next;
+  } catch {
+    return null;
+  }
+}
+
+function csvSafeCell(val) {
+  const str = String(val ?? '');
+  const escaped = /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
+  if (/[",\n\r]/.test(escaped)) return '"' + escaped.replaceAll('"', '""') + '"';
+  return escaped;
+}
+
+function buildCsv(evalResult, labels) {
+  const l = labels || {};
+  const fmtNok = ore => (ore / 100).toFixed(2);
+  const rows = [
+    [l.colItem || 'Item', l.colAmount || 'Amount (NOK)', l.colNote || 'Rule / Note'],
+    [l.rowRegion || 'Jurisdiction', LAW_META.region, `${LAW_META.authority} (${LAW_META.taxYear})`]
+  ];
+  if (evalResult.state.mode === 'ask') {
+    const a = evalResult.ask;
+    rows.push(
+      [l.rowMode || 'Mode', 'ASK', 'Aksjesparekonto (Skatteloven § 10-21)'],
+      [l.rowMarketVal || 'ASK market value', fmtNok(a.marketValueOre), ''],
+      [l.rowCostBasis || 'Cost basis (innskudd)', fmtNok(a.costBasisOre), 'Tax-free first'],
+      [l.rowSkjerming || 'Unused skjermingsfradrag', fmtNok(a.unusedSkjermingOre), 'Tax-free second'],
+      [l.rowWithdrawal || 'Planned withdrawal', fmtNok(a.effectiveWithdrawalOre), ''],
+      [l.rowTaxFreeUsed || 'Tax-free part of withdrawal', fmtNok(a.taxFreeUsedOre), 'Deposits + skjerming'],
+      [l.rowTaxableGain || 'Taxable gain', fmtNok(a.taxableGainOre), ''],
+      [l.rowGrossedUp || 'Grossed-up base (x1.72)', fmtNok(a.grossedUpOre), 'Oppjusteringsfaktor 1.72'],
+      [l.rowTax || 'Estimated tax (37.84%)', fmtNok(a.taxOre), '22% x 1.72 = 37.84%'],
+      [l.rowNetCash || 'Net cash after tax', fmtNok(a.netCashOre), '']
+    );
+    if (a.deductibleLossOre > 0) {
+      rows.push(
+        [l.rowLoss || 'Deductible loss (ASK closed)', fmtNok(a.deductibleLossOre), 'Opphor av konto'],
+        [l.rowTaxSaving || 'Tax deduction value (37.84%)', fmtNok(a.taxSavingFromLossOre), '']
+      );
+    }
+  } else {
+    const d = evalResult.direct;
+    rows.push(
+      [l.rowMode || 'Mode', d.kind === 'dividend' ? 'Dividend (outside ASK)' : 'Share sale (outside ASK)', 'Aksjonærmodellen'],
+      [l.rowProceeds || 'Gross proceeds / dividend', fmtNok(d.proceedsOre), ''],
+      [l.rowCostBasisDirect || 'Share cost basis', fmtNok(d.costBasisOre), ''],
+      [l.rowSkjermingDirect || 'Skjermingsfradrag', fmtNok(d.skjermingOre), ''],
+      [l.rowTaxableGain || 'Taxable gain / dividend', fmtNok(d.taxableGainOre), ''],
+      [l.rowGrossedUp || 'Grossed-up base (x1.72)', fmtNok(d.grossedUpOre), 'Oppjusteringsfaktor 1.72'],
+      [l.rowTax || 'Estimated tax (37.84%)', fmtNok(d.taxOre), '22% x 1.72 = 37.84%'],
+      [l.rowNetCash || 'Net cash after tax', fmtNok(d.netCashOre), '']
+    );
+  }
+  return '\uFEFF' + rows.map(r => r.map(csvSafeCell).join(',')).join('\r\n') + '\r\n';
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    LAW_META,
+    OPPJUSTERING_NUM,
+    ALMINNELIG_PCT,
+    EFFECTIVE_RATE_BPS,
+    SKJERMINGSRENTE_PRESETS,
+    SAMPLE_STATE,
+    isLawReviewDue,
+    clampOre,
+    parseNokToOre,
+    normalizeState,
+    estimateSkjermingOre,
+    calculateAsk,
+    calculateDirect,
+    evaluateState,
+    encodeHashState,
+    decodeHashState,
+    csvSafeCell,
+    buildCsv
+  };
+}
+</script>
+<script>
+'use strict';
+
+(() => {
+  const STORAGE_KEY = 'no-ask-skatt.state.v1';
+  const LANG_KEY = 'no-ask-skatt.language';
+  const el = id => document.getElementById(id);
+
+  let state = normalizeState(SAMPLE_STATE);
+  let activeTab = 'calc';
+  let undoSnapshot = null;
+  let toastTimer = 0;
+  let choice = null;
+
+  function loadInitialLanguage() {
+    try {
+      const fromUrl = matchLanguage(new URLSearchParams(location.search).get('lang'));
+      if (fromUrl) return fromUrl;
+    } catch {}
+    try {
+      const stored = matchLanguage(localStorage.getItem('archive:no-ask-skatt:v001:' + LANG_KEY));
+      if (stored) return stored;
+    } catch {}
+    return null;
+  }
+
+  function currentLang() {
+    return choice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function t(key, vars) {
+    const dict = messages[currentLang()] || messages.en;
+    let str = dict[key] ?? messages.en[key] ?? '';
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replaceAll(`{${k}}`, String(v));
+      }
+    }
+    return str;
+  }
+
+  function formatNok(ore, lang = currentLang()) {
+    const num = Math.round(ore) / 100;
+    const hasOre = Math.abs(Math.round(ore) % 100) !== 0;
+    try {
+      return new Intl.NumberFormat(lang === 'nb' ? 'nb-NO' : 'en-US', {
+        minimumFractionDigits: hasOre ? 2 : 0,
+        maximumFractionDigits: 2
+      }).format(num) + ' kr';
+    } catch {
+      return num.toFixed(hasOre ? 2 : 0) + ' kr';
+    }
+  }
+
+  function formatInputNok(ore, lang = currentLang()) {
+    const num = Math.round(ore) / 100;
+    const hasOre = Math.abs(Math.round(ore) % 100) !== 0;
+    try {
+      // Space thousands grouping avoids comma/dot ambiguity while editing across nb and en.
+      const formatted = new Intl.NumberFormat('nb-NO', {
+        minimumFractionDigits: hasOre ? 2 : 0,
+        maximumFractionDigits: 2
+      }).format(num);
+      return lang === 'en' ? formatted.replace(',', '.') : formatted;
+    } catch {
+      return String(num);
+    }
+  }
+
+  function formatPct(pct, lang = currentLang()) {
+    const fixed = Number(pct || 0).toFixed(2);
+    return (lang === 'nb' ? fixed.replace('.', ',') : fixed) + ' %';
+  }
+
+  function loadState() {
+    try {
+      const hashState = decodeHashState(location.hash, SAMPLE_STATE);
+      if (hashState) return hashState;
+    } catch {}
+    try {
+      const raw = localStorage.getItem('archive:no-ask-skatt:v001:' + STORAGE_KEY);
+      if (!raw) return normalizeState(SAMPLE_STATE);
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return normalizeState(SAMPLE_STATE);
+      return normalizeState(parsed);
+    } catch {
+      return normalizeState(SAMPLE_STATE);
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem('archive:no-ask-skatt:v001:' + STORAGE_KEY, JSON.stringify(state));
+    } catch {}
+  }
+
+  function showToast(msg, options = {}) {
+    const toast = el('toast');
+    const toastText = el('toastText');
+    const undoBtn = el('toastUndo');
+    if (!toast || !toastText) return;
+    clearTimeout(toastTimer);
+    toastText.textContent = String(msg ?? '');
+    if (options.canUndo && undoBtn) {
+      undoBtn.hidden = false;
+      toast.classList.add('has-action');
+    } else if (undoBtn) {
+      undoBtn.hidden = true;
+      toast.classList.remove('has-action');
+    }
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show', 'has-action');
+      if (undoBtn) undoBtn.hidden = true;
+      if (typeof toast.hidePopover === 'function') {
+        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      }
+    }, options.durationMs ?? 2400);
+  }
+
+  function syncInputsFromState(forceAll = false) {
+    const lang = currentLang();
+    const bindField = (id, ore) => {
+      const input = el(id);
+      if (!input) return;
+      if (forceAll || document.activeElement !== input) {
+        input.value = formatInputNok(ore, lang);
+      }
+    };
+    bindField('askMarketValue', state.ask.marketValueOre);
+    bindField('askCostBasis', state.ask.costBasisOre);
+    bindField('askSkjerming', state.ask.unusedSkjermingOre);
+    bindField('askWithdrawal', state.ask.withdrawalOre);
+    bindField('directProceeds', state.direct.proceedsOre);
+    bindField('directCostBasis', state.direct.costBasisOre);
+    bindField('directSkjerming', state.direct.skjermingOre);
+    bindField('estDeposit', state.estimator.lowestDepositOre);
+
+    const yearsEl = el('estYears');
+    if (yearsEl && (forceAll || document.activeElement !== yearsEl)) {
+      yearsEl.value = String(state.estimator.years);
+    }
+    const rateEl = el('estRate');
+    if (rateEl && (forceAll || document.activeElement !== rateEl)) {
+      rateEl.value = lang === 'nb'
+        ? String(state.estimator.ratePct).replace('.', ',')
+        : String(state.estimator.ratePct);
+    }
+    const closeLossEl = el('askCloseLoss');
+    if (closeLossEl) closeLossEl.checked = Boolean(state.ask.closeAccountWithLoss);
+  }
+
+  function renderLawBanner() {
+    const banner = el('lawReviewBanner');
+    const textEl = el('lawReviewText');
+    if (!banner || !textEl) return;
+    const due = isLawReviewDue(new Date());
+    banner.hidden = !due;
+    if (due) {
+      textEl.textContent = t('lawReviewWarn', { reviewDue: LAW_META.reviewDue });
+    }
+  }
+
+  function renderSteps(rows) {
+    const dl = el('stepsList');
+    if (!dl) return;
+    dl.replaceChildren();
+    for (const [label, value] of rows) {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.dir = 'ltr';
+      dd.textContent = value;
+      row.append(dt, dd);
+      dl.append(row);
+    }
+  }
+
+  function renderReportTable(rows) {
+    const tbody = el('reportBody');
+    const dateEl = el('reportDateVal');
+    if (dateEl) {
+      const now = new Date();
+      dateEl.textContent = now.toISOString().slice(0, 10);
+    }
+    if (!tbody) return;
+    tbody.replaceChildren();
+    for (const { label, value, rule, total } of rows) {
+      const tr = document.createElement('tr');
+      if (total) tr.className = 'is-total';
+      const td1 = document.createElement('td');
+      const td2 = document.createElement('td');
+      const td3 = document.createElement('td');
+      td1.textContent = label;
+      td2.className = 'num';
+      td2.dir = 'ltr';
+      td2.textContent = value;
+      td3.textContent = rule;
+      tr.append(td1, td2, td3);
+      tbody.append(tr);
+    }
+  }
+
+  function render() {
+    const lang = currentLang();
+    const res = evaluateState(state);
+
+    el('modeAsk')?.classList.toggle('is-selected', state.mode === 'ask');
+    el('modeDirect')?.classList.toggle('is-selected', state.mode === 'direct');
+    el('askInputs').hidden = state.mode !== 'ask';
+    el('directInputs').hidden = state.mode !== 'direct';
+    el('askLossOptionWrap').hidden = state.mode !== 'ask';
+
+    el('kindDividend')?.classList.toggle('is-selected', state.direct.kind === 'dividend');
+    el('kindSale')?.classList.toggle('is-selected', state.direct.kind === 'sale');
+    el('directCostBasisWrap').hidden = state.direct.kind !== 'sale';
+
+    const estPreview = el('estPreviewVal');
+    if (estPreview) estPreview.textContent = formatNok(res.estimatedSkjermingOre, lang);
+
+    const badge = el('statusBadge');
+    const warnEl = el('withdrawalWarn');
+    const heroTaxTitle = el('heroTaxTitle');
+    const heroTaxVal = el('heroTaxVal');
+    const heroEffRate = el('heroEffRate');
+    const heroNetVal = el('heroNetVal');
+    const heroFreeVal = el('heroFreeVal');
+    const barWrap = el('compBarWrap');
+    const remRow = el('remainingAskRow');
+    const compareText = el('compareText');
+
+    if (state.mode === 'ask') {
+      const a = res.ask;
+      if (warnEl) {
+        warnEl.hidden = !a.withdrawalExceedsValue;
+        if (a.withdrawalExceedsValue) {
+          warnEl.textContent = t('withdrawalClampedWarn', { value: formatNok(a.marketValueOre, lang) });
+        }
+      }
+
+      if (a.deductibleLossOre > 0) {
+        badge.className = 'status-badge is-ok';
+        badge.textContent = t('badgeLoss');
+        heroTaxTitle.textContent = t('heroLossSaveLabel');
+        heroTaxVal.textContent = '+' + formatNok(a.taxSavingFromLossOre, lang);
+        heroEffRate.textContent = formatPct(37.84, lang);
+        heroNetVal.textContent = formatNok(a.netCashOre, lang);
+        heroFreeVal.textContent = formatNok(a.totalTaxFreeHeadroomOre, lang);
+        renderSteps([
+          [t('stepLossBase'), formatNok(a.deductibleLossOre, lang)],
+          [t('stepLossGross'), formatNok(a.grossedUpLossOre, lang)],
+          [t('stepLossCredit'), formatNok(a.taxSavingFromLossOre, lang)]
+        ]);
+      } else {
+        if (a.taxOre === 0) {
+          badge.className = 'status-badge is-ok';
+          badge.textContent = t('badgeTaxFree');
+        } else if (a.taxFreeUsedOre > 0) {
+          badge.className = 'status-badge is-partial';
+          badge.textContent = t('badgePartialTax');
+        } else {
+          badge.className = 'status-badge is-tax';
+          badge.textContent = t('badgeTaxable');
+        }
+        heroTaxTitle.textContent = t('heroTaxLabel');
+        heroTaxVal.textContent = formatNok(a.taxOre, lang);
+        heroEffRate.textContent = formatPct(a.withdrawalEffectivePct, lang);
+        heroNetVal.textContent = formatNok(a.netCashOre, lang);
+        heroFreeVal.textContent = formatNok(a.totalTaxFreeHeadroomOre, lang);
+        renderSteps([
+          [t('stepFreeBasis'), formatNok(a.fromCostBasisOre, lang)],
+          [t('stepFreeSkjerming'), formatNok(a.fromSkjermingOre, lang)],
+          [t('stepTaxableGain'), formatNok(a.taxableGainOre, lang)],
+          [t('stepGrossedUp'), formatNok(a.grossedUpOre, lang)],
+          [t('stepFinalTax'), formatNok(a.taxOre, lang)]
+        ]);
+      }
+
+      const denom = Math.max(1, a.effectiveWithdrawalOre);
+      el('barDeposit').style.width = ((a.fromCostBasisOre / denom) * 100).toFixed(2) + '%';
+      el('barSkjerming').style.width = ((a.fromSkjermingOre / denom) * 100).toFixed(2) + '%';
+      el('barTaxable').style.width = ((a.taxableGainOre / denom) * 100).toFixed(2) + '%';
+      el('legDepositVal').textContent = formatNok(a.fromCostBasisOre, lang);
+      el('legSkjermingVal').textContent = formatNok(a.fromSkjermingOre, lang);
+      el('legTaxableVal').textContent = formatNok(a.taxableGainOre, lang);
+      barWrap.hidden = false;
+
+      remRow.hidden = false;
+      el('remValOut').textContent = formatNok(a.remainingValueOre, lang);
+      el('remBasisOut').textContent = formatNok(a.remainingCostBasisOre, lang);
+      el('remSkjermOut').textContent = formatNok(a.remainingSkjermingOre, lang);
+
+      if (a.isAtLoss && a.deductibleLossOre === 0) {
+        compareText.textContent = t('compareLossLocked', {
+          loss: formatNok(Math.abs(a.totalAccountGainOre), lang)
+        });
+      } else {
+        compareText.textContent = t('compareAskText', {
+          saved: formatNok(a.outsideAskImmediateTaxOre, lang)
+        });
+      }
+
+      el('miniTaxVal').textContent = a.deductibleLossOre > 0
+        ? '+' + formatNok(a.taxSavingFromLossOre, lang)
+        : formatNok(a.taxOre, lang);
+      el('miniNetVal').textContent = formatNok(a.netCashOre, lang);
+
+      renderReportTable(a.deductibleLossOre > 0
+        ? [
+            { label: t('askMarketValue'), value: formatNok(a.marketValueOre, lang), rule: 'ASK' },
+            { label: t('askCostBasis'), value: formatNok(a.costBasisOre, lang), rule: t('stepFreeBasis') },
+            { label: t('askWithdrawal'), value: formatNok(a.effectiveWithdrawalOre, lang), rule: 'Opphør av ASK' },
+            { label: t('stepLossBase'), value: formatNok(a.deductibleLossOre, lang), rule: '' },
+            { label: t('stepLossGross'), value: formatNok(a.grossedUpLossOre, lang), rule: '× 1.72' },
+            { label: t('heroLossSaveLabel'), value: '+' + formatNok(a.taxSavingFromLossOre, lang), rule: '22% (37.84%)', total: true },
+            { label: t('heroNetLabel'), value: formatNok(a.netCashOre, lang), rule: '', total: true }
+          ]
+        : [
+            { label: t('askMarketValue'), value: formatNok(a.marketValueOre, lang), rule: 'ASK' },
+            { label: t('askCostBasis'), value: formatNok(a.costBasisOre, lang), rule: t('stepFreeBasis') },
+            { label: t('askSkjerming'), value: formatNok(a.unusedSkjermingOre, lang), rule: t('stepFreeSkjerming') },
+            { label: t('askWithdrawal'), value: formatNok(a.effectiveWithdrawalOre, lang), rule: 'Skatteloven § 10-21' },
+            { label: t('stepTaxableGain'), value: formatNok(a.taxableGainOre, lang), rule: '' },
+            { label: t('stepGrossedUp'), value: formatNok(a.grossedUpOre, lang), rule: '× 1.72' },
+            { label: t('heroTaxLabel'), value: formatNok(a.taxOre, lang), rule: '22% (37.84%)', total: true },
+            { label: t('heroNetLabel'), value: formatNok(a.netCashOre, lang), rule: '', total: true }
+          ]);
+    } else {
+      const d = res.direct;
+      if (warnEl) warnEl.hidden = true;
+      remRow.hidden = true;
+
+      if (d.deductibleLossOre > 0) {
+        badge.className = 'status-badge is-ok';
+        badge.textContent = t('badgeLoss');
+        heroTaxTitle.textContent = t('heroLossSaveLabel');
+        heroTaxVal.textContent = '+' + formatNok(d.taxSavingFromLossOre, lang);
+        heroEffRate.textContent = formatPct(37.84, lang);
+        heroNetVal.textContent = formatNok(d.netCashOre, lang);
+        heroFreeVal.textContent = formatNok(d.skjermingOre, lang);
+        renderSteps([
+          [t('stepLossBase'), formatNok(d.deductibleLossOre, lang)],
+          [t('stepLossGross'), formatNok(d.grossedUpLossOre, lang)],
+          [t('stepLossCredit'), formatNok(d.taxSavingFromLossOre, lang)]
+        ]);
+      } else {
+        if (d.taxOre === 0) {
+          badge.className = 'status-badge is-ok';
+          badge.textContent = t('badgeTaxFree');
+        } else if (d.usedSkjermingOre > 0) {
+          badge.className = 'status-badge is-partial';
+          badge.textContent = t('badgePartialTax');
+        } else {
+          badge.className = 'status-badge is-tax';
+          badge.textContent = t('badgeTaxable');
+        }
+        heroTaxTitle.textContent = t('heroTaxLabel');
+        heroTaxVal.textContent = formatNok(d.taxOre, lang);
+        heroEffRate.textContent = formatPct(d.effectivePct, lang);
+        heroNetVal.textContent = formatNok(d.netCashOre, lang);
+        heroFreeVal.textContent = formatNok(d.costBasisOre + d.usedSkjermingOre, lang);
+        renderSteps([
+          [t('stepFreeBasis'), formatNok(d.costBasisOre, lang)],
+          [t('stepFreeSkjerming'), formatNok(d.usedSkjermingOre, lang)],
+          [t('stepTaxableGain'), formatNok(d.taxableGainOre, lang)],
+          [t('stepGrossedUp'), formatNok(d.grossedUpOre, lang)],
+          [t('stepFinalTax'), formatNok(d.taxOre, lang)]
+        ]);
+      }
+
+      const denom = Math.max(1, d.proceedsOre);
+      el('barDeposit').style.width = ((Math.min(d.proceedsOre, d.costBasisOre) / denom) * 100).toFixed(2) + '%';
+      el('barSkjerming').style.width = ((d.usedSkjermingOre / denom) * 100).toFixed(2) + '%';
+      el('barTaxable').style.width = ((d.taxableGainOre / denom) * 100).toFixed(2) + '%';
+      el('legDepositVal').textContent = formatNok(Math.min(d.proceedsOre, d.costBasisOre), lang);
+      el('legSkjermingVal').textContent = formatNok(d.usedSkjermingOre, lang);
+      el('legTaxableVal').textContent = formatNok(d.taxableGainOre, lang);
+      barWrap.hidden = false;
+
+      compareText.textContent = t('compareDirectText', {
+        tax: formatNok(d.askDeferredTaxOre, lang)
+      });
+
+      el('miniTaxVal').textContent = d.deductibleLossOre > 0
+        ? '+' + formatNok(d.taxSavingFromLossOre, lang)
+        : formatNok(d.taxOre, lang);
+      el('miniNetVal').textContent = formatNok(d.netCashOre, lang);
+
+      const directRows = [
+        { label: t('directProceeds'), value: formatNok(d.proceedsOre, lang), rule: d.kind === 'dividend' ? 'Utbytte' : 'Salg' }
+      ];
+      if (d.kind === 'sale') {
+        directRows.push({ label: t('directCostBasis'), value: formatNok(d.costBasisOre, lang), rule: '' });
+      }
+      if (d.deductibleLossOre > 0) {
+        directRows.push(
+          { label: t('stepLossBase'), value: formatNok(d.deductibleLossOre, lang), rule: '' },
+          { label: t('stepLossGross'), value: formatNok(d.grossedUpLossOre, lang), rule: '× 1.72' },
+          { label: t('heroLossSaveLabel'), value: '+' + formatNok(d.taxSavingFromLossOre, lang), rule: '22% (37.84%)', total: true },
+          { label: t('heroNetLabel'), value: formatNok(d.netCashOre, lang), rule: '', total: true }
+        );
+      } else {
+        directRows.push(
+          { label: t('directSkjerming'), value: formatNok(d.usedSkjermingOre, lang), rule: 'Skjermingsfradrag' },
+          { label: t('stepTaxableGain'), value: formatNok(d.taxableGainOre, lang), rule: '' },
+          { label: t('stepGrossedUp'), value: formatNok(d.grossedUpOre, lang), rule: '× 1.72' },
+          { label: t('heroTaxLabel'), value: formatNok(d.taxOre, lang), rule: '22% (37.84%)', total: true },
+          { label: t('heroNetLabel'), value: formatNok(d.netCashOre, lang), rule: '', total: true }
+        );
+      }
+      renderReportTable(directRows);
+    }
+  }
+
+  function applyLanguage() {
+    const lang = currentLang();
+    const dict = messages[lang] || messages.en;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = 'ltr';
+    document.title = dict.appTitle + ' · NO';
+
+    const sel = el('language');
+    if (sel) {
+      if (sel.options[0]) sel.options[0].textContent = dict.auto;
+      sel.value = choice || 'auto';
+    }
+
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (dict[key] !== undefined) node.textContent = dict[key];
+    }
+    for (const node of document.querySelectorAll('[data-text-html]')) {
+      const key = node.dataset.textHtml;
+      if (dict[key] !== undefined) node.innerHTML = dict[key];
+    }
+
+    el('help')?.setAttribute('aria-label', dict.help);
+    el('close')?.setAttribute('aria-label', dict.close);
+
+    renderLawBanner();
+    syncInputsFromState(true);
+    render();
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    const tabs = [
+      ['tabCalc', 'panelCalc', 'calc'],
+      ['tabAnalysis', 'panelAnalysis', 'analysis'],
+      ['tabReport', 'panelReport', 'report']
+    ];
+    for (const [btnId, panelId, key] of tabs) {
+      const on = key === activeTab;
+      el(btnId)?.setAttribute('aria-selected', on ? 'true' : 'false');
+      el(panelId)?.classList.toggle('is-active', on);
+    }
+  }
+
+  function applySnapshotWithUndo(nextState, toastMsg) {
+    undoSnapshot = normalizeState(state);
+    state = normalizeState(nextState);
+    saveState();
+    syncInputsFromState(true);
+    render();
+    showToast(toastMsg, { canUndo: true, durationMs: 3600 });
+  }
+
+  function wireEvents() {
+    el('tabCalc')?.addEventListener('click', () => switchTab('calc'));
+    el('tabAnalysis')?.addEventListener('click', () => switchTab('analysis'));
+    el('tabReport')?.addEventListener('click', () => switchTab('report'));
+
+    el('modeAsk')?.addEventListener('click', () => {
+      state.mode = 'ask';
+      saveState();
+      render();
+    });
+    el('modeDirect')?.addEventListener('click', () => {
+      state.mode = 'direct';
+      saveState();
+      render();
+    });
+    el('kindDividend')?.addEventListener('click', () => {
+      state.direct.kind = 'dividend';
+      saveState();
+      render();
+    });
+    el('kindSale')?.addEventListener('click', () => {
+      state.direct.kind = 'sale';
+      saveState();
+      render();
+    });
+
+    const wireNokInput = (id, getter, setter) => {
+      const input = el(id);
+      if (!input) return;
+      input.addEventListener('input', () => {
+        setter(parseNokToOre(input.value, getter()));
+        saveState();
+        render();
+      });
+      input.addEventListener('blur', () => {
+        input.value = formatInputNok(getter(), currentLang());
+      });
+    };
+
+    wireNokInput('askMarketValue', () => state.ask.marketValueOre, v => { state.ask.marketValueOre = v; });
+    wireNokInput('askCostBasis', () => state.ask.costBasisOre, v => { state.ask.costBasisOre = v; });
+    wireNokInput('askSkjerming', () => state.ask.unusedSkjermingOre, v => { state.ask.unusedSkjermingOre = v; });
+    wireNokInput('askWithdrawal', () => state.ask.withdrawalOre, v => { state.ask.withdrawalOre = v; });
+    wireNokInput('directProceeds', () => state.direct.proceedsOre, v => { state.direct.proceedsOre = v; });
+    wireNokInput('directCostBasis', () => state.direct.costBasisOre, v => { state.direct.costBasisOre = v; });
+    wireNokInput('directSkjerming', () => state.direct.skjermingOre, v => { state.direct.skjermingOre = v; });
+    wireNokInput('estDeposit', () => state.estimator.lowestDepositOre, v => { state.estimator.lowestDepositOre = v; });
+
+    el('estYears')?.addEventListener('input', e => {
+      const v = Math.round(Number(e.target.value));
+      if (Number.isFinite(v) && v >= 1) {
+        state.estimator.years = Math.min(50, v);
+        saveState();
+        render();
+      }
+    });
+    el('estRate')?.addEventListener('input', e => {
+      const cleaned = String(e.target.value).replace('%', '').replace(',', '.').trim();
+      const v = Number(cleaned);
+      if (Number.isFinite(v) && v >= 0) {
+        state.estimator.ratePct = Math.min(25, Math.round(v * 100) / 100);
+        saveState();
+        render();
+      }
+    });
+    el('askCloseLoss')?.addEventListener('change', e => {
+      state.ask.closeAccountWithLoss = Boolean(e.target.checked);
+      saveState();
+      render();
+    });
+
+    el('applyEstBtn')?.addEventListener('click', () => {
+      const est = estimateSkjermingOre(
+        state.estimator.lowestDepositOre,
+        state.estimator.years,
+        state.estimator.ratePct
+      );
+      const next = normalizeState(state);
+      if (next.mode === 'ask') next.ask.unusedSkjermingOre = est;
+      else next.direct.skjermingOre = est;
+      applySnapshotWithUndo(next, t('appliedEstToast', { amount: formatNok(est) }));
+    });
+
+    el('presetSampleBtn')?.addEventListener('click', () => {
+      const next = normalizeState(SAMPLE_STATE);
+      next.mode = state.mode;
+      applySnapshotWithUndo(next, t('presetToast'));
+    });
+
+    el('presetTaxFreeBtn')?.addEventListener('click', () => {
+      const next = normalizeState(state);
+      if (next.mode === 'ask') {
+        next.ask.withdrawalOre = Math.min(
+          next.ask.marketValueOre,
+          next.ask.costBasisOre + next.ask.unusedSkjermingOre
+        );
+      } else {
+        next.direct.proceedsOre = next.direct.kind === 'sale'
+          ? next.direct.costBasisOre + next.direct.skjermingOre
+          : next.direct.skjermingOre;
+      }
+      applySnapshotWithUndo(next, t('presetToast'));
+    });
+
+    el('presetFullExitBtn')?.addEventListener('click', () => {
+      const next = normalizeState(state);
+      if (next.mode === 'ask') {
+        next.ask.withdrawalOre = next.ask.marketValueOre;
+      } else {
+        next.direct.kind = 'sale';
+        next.direct.proceedsOre = 50000000;
+        next.direct.costBasisOre = 30000000;
+        next.direct.skjermingOre = 2500000;
+      }
+      applySnapshotWithUndo(next, t('presetToast'));
+    });
+
+    el('clearBtn')?.addEventListener('click', () => {
+      const next = normalizeState(state);
+      if (next.mode === 'ask') {
+        next.ask.marketValueOre = 0;
+        next.ask.costBasisOre = 0;
+        next.ask.unusedSkjermingOre = 0;
+        next.ask.withdrawalOre = 0;
+        next.ask.closeAccountWithLoss = false;
+      } else {
+        next.direct.proceedsOre = 0;
+        next.direct.costBasisOre = 0;
+        next.direct.skjermingOre = 0;
+      }
+      applySnapshotWithUndo(next, t('clearedToast'));
+    });
+
+    el('toastUndo')?.addEventListener('click', () => {
+      if (!undoSnapshot) return;
+      state = normalizeState(undoSnapshot);
+      undoSnapshot = null;
+      saveState();
+      syncInputsFromState(true);
+      render();
+      showToast(t('restoredToast'));
+    });
+
+    el('shareBtn')?.addEventListener('click', async () => {
+      const lang = currentLang();
+      const res = evaluateState(state);
+      const hash = encodeHashState(state);
+      const url = location.href.split('#')[0] + hash;
+      const summary = state.mode === 'ask'
+        ? t('shareSummaryAsk', {
+            withdrawal: formatNok(res.ask.effectiveWithdrawalOre, lang),
+            taxFree: formatNok(res.ask.taxFreeUsedOre, lang),
+            tax: formatNok(res.ask.taxOre, lang),
+            net: formatNok(res.ask.netCashOre, lang)
+          })
+        : t('shareSummaryDirect', {
+            proceeds: formatNok(res.direct.proceedsOre, lang),
+            tax: formatNok(res.direct.taxOre, lang),
+            net: formatNok(res.direct.netCashOre, lang)
+          });
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: t('appTitle'), text: summary, url });
+          showToast(t('shareDone'));
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      const payload = `${summary} ${url}`;
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(payload);
+          copied = true;
+        } catch {}
+      }
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = payload;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.append(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          ta.remove();
+        } catch {}
+      }
+      showToast(t(copied ? 'shareCopied' : 'shareFailed'));
+    });
+
+    el('printBtn')?.addEventListener('click', () => {
+      showToast(t('printToast'));
+      if (typeof window.print === 'function') window.print();
+    });
+
+    el('exportCsvBtn')?.addEventListener('click', () => {
+      const res = evaluateState(state);
+      const csv = buildCsv(res, {
+        colItem: t('reportColDesc'),
+        colAmount: t('reportColVal'),
+        colNote: t('reportColRule'),
+        rowMode: t('modeLabel'),
+        rowMarketVal: t('askMarketValue'),
+        rowCostBasis: t('askCostBasis'),
+        rowSkjerming: t('askSkjerming'),
+        rowWithdrawal: t('askWithdrawal'),
+        rowTaxFreeUsed: t('heroFreeLabel'),
+        rowTaxableGain: t('stepTaxableGain'),
+        rowGrossedUp: t('stepGrossedUp'),
+        rowTax: t('heroTaxLabel'),
+        rowNetCash: t('heroNetLabel'),
+        rowProceeds: t('directProceeds'),
+        rowCostBasisDirect: t('directCostBasis'),
+        rowSkjermingDirect: t('directSkjerming'),
+        rowLoss: t('rowLoss'),
+        rowTaxSaving: t('rowTaxSaving')
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'no-ask-skatt.csv');
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(t('csvExported'));
+    });
+
+    const dialog = document.querySelector('dialog');
+    el('help')?.addEventListener('click', () => {
+      if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+    });
+    dialog?.addEventListener('click', e => {
+      if (e.target === dialog) dialog.close();
+    });
+
+    const langSelect = el('language');
+    if (langSelect) {
+      langSelect.add(new Option('', 'auto'));
+      for (const [code, dict] of Object.entries(messages)) {
+        langSelect.add(new Option(dict.name, code));
+      }
+      langSelect.addEventListener('change', () => {
+        choice = langSelect.value === 'auto' ? null : langSelect.value;
+        try {
+          if (choice) localStorage.setItem('archive:no-ask-skatt:v001:' + LANG_KEY, choice);
+          else localStorage.removeItem('archive:no-ask-skatt:v001:' + LANG_KEY);
+        } catch {}
+        applyLanguage();
+      });
+    }
+
+    el('resetAllBtn')?.addEventListener('click', () => {
+      undoSnapshot = normalizeState(state);
+      try { localStorage.removeItem('archive:no-ask-skatt:v001:' + STORAGE_KEY); } catch {}
+      state = normalizeState(SAMPLE_STATE);
+      syncInputsFromState(true);
+      render();
+      dialog?.close();
+      showToast(t('resetDone'), { canUndo: true, durationMs: 3600 });
+    });
+
+    el('fatalRecoverBtn')?.addEventListener('click', () => {
+      try {
+        localStorage.removeItem('archive:no-ask-skatt:v001:' + STORAGE_KEY);
+        localStorage.removeItem('archive:no-ask-skatt:v001:' + LANG_KEY);
+      } catch {}
+      el('fatalBanner').hidden = true;
+      state = normalizeState(SAMPLE_STATE);
+      applyLanguage();
+    });
+
+    window.addEventListener('hashchange', () => {
+      const next = decodeHashState(location.hash, state);
+      if (next) {
+        state = next;
+        saveState();
+        syncInputsFromState(true);
+        render();
+      }
+    });
+  }
+
+  function init() {
+    const verEl = el('version');
+    if (verEl && typeof RELEASE !== 'undefined') verEl.textContent = RELEASE;
+    choice = loadInitialLanguage();
+    state = loadState();
+    wireEvents();
+    applyLanguage();
+  }
+
+  window.addEventListener('error', () => {
+    const b = el('fatalBanner');
+    if (b) b.hidden = false;
+  });
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+    else init();
+  }
+})();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'no-ask-skatt-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
