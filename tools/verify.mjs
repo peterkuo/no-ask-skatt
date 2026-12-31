@@ -456,3 +456,47 @@ test('LAW_META, Norwegian ASK 37.84% math, integer ore conservation and CSV safe
   assert.ok(csv.startsWith('\uFEFF'));
   assert.ok(csv.includes("'=SUM(1,2)"));
 });
+
+test('calculator-kit single-engine parity, strict draft parser (P2-001) and print hidden guard', () => {
+  // Exact strict parser rejects negative, empty, malformed grouping, scientific notation, and excess decimals
+  assert.equal(calc.parseStrictNokInput('-1').status, 'invalid');
+  assert.equal(calc.parseStrictNokInput('−1').status, 'invalid');
+  assert.equal(calc.parseStrictNokInput('').status, 'missing');
+  assert.equal(calc.parseStrictNokInput('1,2,3').status, 'invalid');
+  assert.equal(calc.parseStrictNokInput('1234.567').status, 'invalid');
+  assert.equal(calc.parseStrictNokInput('12.3456').status, 'invalid');
+  assert.equal(calc.parseStrictNokInput('1e5').status, 'invalid');
+  assert.equal(calc.parseStrictNokInput('abc').status, 'invalid');
+  assert.deepEqual(calc.parseStrictNokInput('0'), { status: 'ok', ore: 0, reason: null });
+  assert.deepEqual(calc.parseStrictNokInput('380,000'), { status: 'ok', ore: 38000000, reason: null });
+  assert.deepEqual(calc.parseStrictNokInput('380.000'), { status: 'ok', ore: 38000000, reason: null });
+  assert.deepEqual(calc.parseStrictNokInput('1,250,000'), { status: 'ok', ore: 125000000, reason: null });
+  assert.deepEqual(calc.parseStrictNokInput('380,000.50'), { status: 'ok', ore: 38000050, reason: null });
+  assert.deepEqual(calc.parseStrictNokInput('380 000,50 kr'), { status: 'ok', ore: 38000050, reason: null });
+  assert.deepEqual(calc.parseStrictNokInput('1.250.000,50'), { status: 'ok', ore: 125000050, reason: null });
+
+  // Verify LAW_META matches descriptor.json single source of truth & [hidden] protects print
+  const desc = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  assert.equal(calc.LAW_META.region, desc.LAW_META.region);
+  assert.equal(calc.LAW_META.taxYear, desc.LAW_META.taxYear);
+  assert.equal(calc.LAW_META.reviewDue, desc.LAW_META.reviewDue);
+  assert.equal(calc.LAW_META.authority, desc.LAW_META.authority);
+  assert.match(read('index.html'), /calc-kit\.js[\s\S]*calc-descriptor\.js[\s\S]*calc\.js/);
+  assert.doesNotMatch(read('style.css'), /@media\s+screen\s*\{\s*\[hidden\]/);
+  assert.match(read('style.css'), /\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
+  assert.ok(messages.nb.invalidDraftWarn && messages.en.invalidDraftWarn);
+  assert.ok(messages.nb.emptyDraftWarn && messages.en.emptyDraftWarn);
+  assert.ok(messages.nb.shareApp && messages.en.shareApp);
+
+  // Verify non-destructive storage continuation (same slug key no-ask-skatt.state.v1)
+  const legacySaved = {
+    schemaVersion: 1,
+    mode: 'ask',
+    ask: { marketValueOre: 60000000, costBasisOre: 35000000, unusedSkjermingOre: 1500000, withdrawalOre: 45000000, closeAccountWithLoss: false },
+    direct: { kind: 'sale', proceedsOre: 20000000, costBasisOre: 15000000, skjermingOre: 100000 },
+    estimator: { lowestDepositOre: 35000000, years: 5, ratePct: 3.6 }
+  };
+  const roundTripped = calc.normalizeState(JSON.parse(JSON.stringify(legacySaved)));
+  assert.deepEqual(roundTripped, legacySaved);
+  assert.equal(calc.evaluateState(roundTripped).ask.taxOre + calc.evaluateState(roundTripped).ask.netCashOre, 45000000);
+});

@@ -1,22 +1,39 @@
 'use strict';
 
-// Norway Aksjesparekonto (ASK) & Share / Dividend Tax Engine
+// Norway Aksjesparekonto (ASK) & Share / Dividend Tax Engine Adapter
+// Single-source-of-truth adapter over calculator-kit (calc-kit.js + calc-descriptor.js).
 // Effective rate: 22% alminnelig inntekt x 1.72 oppjusteringsfaktor = 37.84% (2025-2026)
 // All monetary amounts are stored and calculated in integer ore (1 NOK = 100 ore).
 
+const _CK = (typeof module !== 'undefined' && module.exports)
+  ? require('./calc-kit.js')
+  : globalThis.CalculatorKit;
+
+const _DESC = (typeof module !== 'undefined' && module.exports)
+  ? require('./calc-descriptor.js')
+  : globalThis.CalculatorDescriptor;
+
+if (!_CK || !_DESC) {
+  throw new Error('no-ask-skatt: calc-kit.js and calc-descriptor.js must be loaded before calc.js');
+}
+
+const _ENGINE = _CK.createCalculatorEngine(_DESC);
+const _EVAL_DATE = '2026-06-01';
+
 const LAW_META = Object.freeze({
-  region: 'NO',
-  taxYear: '2025-2026',
-  effectiveFrom: '2025-01-01',
-  reviewDue: '2027-01-15',
-  authority: 'Skatteetaten',
-  officialUrl: 'https://www.skatteetaten.no/person/skatt/hjelp-til-riktig-skatt/aksjer-og-verdipapirer/aksjesparekonto/'
+  region: _DESC.LAW_META.region,
+  taxYear: _DESC.LAW_META.taxYear,
+  effectiveFrom: _DESC.LAW_META.effectiveFrom,
+  reviewDue: _DESC.LAW_META.reviewDue,
+  authority: _DESC.LAW_META.authority,
+  officialUrl: _DESC.LAW_META.officialUrl
 });
 
 const OPPJUSTERING_NUM = 172;       // 1.72x
 const ALMINNELIG_PCT = 22;          // 22%
 const EFFECTIVE_RATE_BPS = 3784;    // 37.84% = 3784 / 10000
 const MAX_ORE = 10_000_000_000_000; // 100 billion NOK in ore
+const _MAX_ORE_BIG = BigInt(MAX_ORE);
 
 const SKJERMINGSRENTE_PRESETS = Object.freeze({
   '2024': 3.9,
@@ -47,25 +64,110 @@ const SAMPLE_STATE = Object.freeze({
   })
 });
 
-function parseIsoUtc(isoDate) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
-  if (!m) return null;
-  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-}
-
 function isLawReviewDue(now = new Date()) {
-  const dueUtc = parseIsoUtc(LAW_META.reviewDue);
-  if (dueUtc === null) return false;
   const dateObj = now instanceof Date ? now : new Date(now);
   if (Number.isNaN(dateObj.getTime())) return false;
-  const todayUtc = Date.UTC(dateObj.getUTCFullYear(), dateObj.getUTCMonth(), dateObj.getUTCDate());
-  return todayUtc > dueUtc;
+  return _CK.checkLawReviewDue({ ...LAW_META, timeZone: 'UTC' }, dateObj).due;
 }
 
 function clampOre(val, fallback = 0) {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(MAX_ORE, Math.max(0, Math.round(n)));
+}
+
+function _oreToMajorDecimal(ore) {
+  return _CK.formatMinorToDecimalString(BigInt(clampOre(ore, 0)), 2, '.');
+}
+
+function _bigToSafeOre(val) {
+  return _CK.toSafeIntegerOrThrow(typeof val === 'bigint' ? val : BigInt(val));
+}
+
+function parseStrictNokInput(raw) {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return { status: 'invalid', ore: null, reason: 'not-finite' };
+    if (raw < 0) return { status: 'invalid', ore: null, reason: 'negative-not-allowed' };
+    let minor;
+    try {
+      minor = _CK.roundMajorNumberToMinorBigInt(raw, 2, 'HALF_UP');
+    } catch {
+      return { status: 'invalid', ore: null, reason: 'out-of-range' };
+    }
+    if (minor > _MAX_ORE_BIG) return { status: 'outOfRange', ore: null, reason: 'above-max' };
+    return { status: 'ok', ore: Number(minor), reason: null };
+  }
+  const stripped = String(raw ?? '')
+    .replace(/[０-９]/g, c => String(c.charCodeAt(0) - 65296))
+    .replace(/(?:nok|kr)/gi, '')
+    .trim();
+  if (!stripped) return { status: 'missing', ore: null, reason: 'empty' };
+  if (/^[－−-]|[\u2212]/.test(stripped)) {
+    return { status: 'invalid', ore: null, reason: 'negative-not-allowed' };
+  }
+  if (/[eE+]/.test(stripped)) {
+    return { status: 'invalid', ore: null, reason: 'forbidden-symbol' };
+  }
+
+  // Collapse internal spaces for mixed separator detection while preserving valid space grouping
+  const compact = stripped.replace(/[\s\u00a0\u202f]+/g, ' ');
+  const hasComma = compact.includes(',');
+  const hasDot = compact.includes('.');
+  let canonical = compact;
+
+  if (hasComma && hasDot) {
+    const lastDot = compact.lastIndexOf('.');
+    const lastComma = compact.lastIndexOf(',');
+    if (lastComma > lastDot) {
+      // European format: 1.250.000,50
+      if (/\s/.test(compact)) return { status: 'invalid', ore: null, reason: 'mixed-group-separators' };
+      const [intPart, fracPart] = compact.split(',');
+      if (compact.split(',').length > 2) return { status: 'invalid', ore: null, reason: 'multiple-decimals' };
+      const chunks = intPart.split('.');
+      if (!/^[1-9]\d{0,2}$/.test(chunks[0]) || !chunks.slice(1).every(c => /^\d{3}$/.test(c))) {
+        return { status: 'invalid', ore: null, reason: 'malformed-grouping' };
+      }
+      canonical = chunks.join('') + '.' + fracPart;
+    } else {
+      // English format: 1,250,000.50
+      if (/\s/.test(compact)) return { status: 'invalid', ore: null, reason: 'mixed-group-separators' };
+      canonical = compact;
+    }
+  } else if (hasComma) {
+    const commaCount = (compact.match(/,/g) || []).length;
+    if (/^\d{1,3}(,\d{3})+$/.test(compact) || (commaCount > 1 && !/\s/.test(compact))) {
+      // Comma thousands grouping: 380,000 or 1,250,000 (defer strict group check to calculator-kit)
+      canonical = compact;
+    } else if (commaCount === 1) {
+      // Norwegian decimal comma: 380 000,50 or 12,5
+      canonical = compact.replace(',', '.');
+    } else {
+      return { status: 'invalid', ore: null, reason: 'malformed-grouping' };
+    }
+  } else if (hasDot) {
+    const dotCount = (compact.match(/\./g) || []).length;
+    if (/^\d{1,3}(\.\d{3})+$/.test(compact) && !/\s/.test(compact)) {
+      // Norwegian dot thousands grouping: 380.000 or 1.250.000
+      canonical = compact.replaceAll('.', '');
+    } else if (dotCount > 1) {
+      return { status: 'invalid', ore: null, reason: 'malformed-grouping' };
+    }
+  }
+
+  const parsed = _CK.parseStrictInputNumber(canonical, {
+    digits: 2,
+    decimal: '.',
+    group: ',',
+    allowGrouping: true,
+    allowSpaceGrouping: true,
+    signed: false,
+    min: 0n,
+    max: _MAX_ORE_BIG
+  });
+  if (parsed.status !== 'ok') {
+    return { status: parsed.status, ore: null, reason: parsed.reason };
+  }
+  return { status: 'ok', ore: Number(parsed.value), reason: null };
 }
 
 function parseNokToOre(raw, fallback = 0) {
@@ -75,31 +177,10 @@ function parseNokToOre(raw, fallback = 0) {
   }
   const cleaned = String(raw ?? '').replace(/(?:nok|kr)/gi, '').replace(/[\s\u00a0]/g, '').trim();
   if (!cleaned) return 0;
-  let normalized = cleaned;
-  const hasComma = cleaned.includes(',');
-  const hasDot = cleaned.includes('.');
-  if (hasComma && hasDot) {
-    const lastDot = cleaned.lastIndexOf('.');
-    const lastComma = cleaned.lastIndexOf(',');
-    if (lastComma > lastDot) {
-      normalized = cleaned.replaceAll('.', '').replace(',', '.');
-    } else {
-      normalized = cleaned.replaceAll(',', '');
-    }
-  } else if (hasComma) {
-    if (/^\d{1,3}(,\d{3})+$/.test(cleaned) || (cleaned.match(/,/g) || []).length > 1) {
-      normalized = cleaned.replaceAll(',', '');
-    } else {
-      normalized = cleaned.replace(',', '.');
-    }
-  } else if (hasDot) {
-    if (/^\d{1,3}(\.\d{3})+$/.test(cleaned) || (cleaned.match(/\./g) || []).length > 1) {
-      normalized = cleaned.replaceAll('.', '');
-    }
-  }
-  const parsed = Number.parseFloat(normalized);
-  if (!Number.isFinite(parsed) || parsed < 0) return fallback;
-  return clampOre(parsed * 100, fallback);
+  const strict = parseStrictNokInput(raw);
+  if (strict.status === 'ok') return strict.ore;
+  if (strict.status === 'outOfRange' && strict.reason === 'above-max') return MAX_ORE;
+  return fallback;
 }
 
 function clampYears(val, fallback = 1) {
@@ -145,17 +226,39 @@ function normalizeState(input) {
   };
 }
 
-// On ASK, unused skjerming is added to the skjermingsgrunnlag for subsequent years.
+// Auxiliary multi-year compounding helper (up to 50 yrs, exceeds calculator-kit maxDagDepth 32).
+// Uses exact integer øre BigInt HALF_UP rounding matching Skatteloven § 10-21 compounding rule.
 function estimateSkjermingOre(lowestDepositOre, years, ratePct) {
-  let basis = clampOre(lowestDepositOre, 0);
+  const basis = BigInt(clampOre(lowestDepositOre, 0));
   const y = clampYears(years, 1);
-  const rateBps = Math.round(clampRatePct(ratePct, 3.6) * 100);
-  let totalSkjerming = 0;
+  const rateBps = BigInt(Math.round(clampRatePct(ratePct, 3.6) * 100));
+  let totalSkjerming = 0n;
   for (let i = 0; i < y; i++) {
-    const annual = Math.round((basis + totalSkjerming) * rateBps / 10000);
-    totalSkjerming = clampOre(totalSkjerming + annual, totalSkjerming);
+    const annual = _CK.divRoundBigInt((basis + totalSkjerming) * rateBps, 10000n, 'HALF_UP');
+    const next = totalSkjerming + annual;
+    totalSkjerming = next > _MAX_ORE_BIG ? _MAX_ORE_BIG : next;
   }
-  return totalSkjerming;
+  return Number(totalSkjerming);
+}
+
+function _evaluateViaKit(askInput, directInput, mode) {
+  const res = _ENGINE.evaluate({
+    mode: mode === 'direct' ? 'direct' : 'ask',
+    marketValue: _oreToMajorDecimal(askInput?.marketValueOre ?? 0),
+    costBasis: _oreToMajorDecimal(askInput?.costBasisOre ?? 0),
+    unusedSkjerming: _oreToMajorDecimal(askInput?.unusedSkjermingOre ?? 0),
+    withdrawal: _oreToMajorDecimal(askInput?.withdrawalOre ?? 0),
+    closeAccountWithLoss: Boolean(askInput?.closeAccountWithLoss),
+    directKind: directInput?.kind === 'sale' ? 'sale' : 'dividend',
+    directProceeds: _oreToMajorDecimal(directInput?.proceedsOre ?? 0),
+    directCostBasis: _oreToMajorDecimal(directInput?.costBasisOre ?? 0),
+    directSkjerming: _oreToMajorDecimal(directInput?.skjermingOre ?? 0)
+  }, { evaluationDate: _EVAL_DATE });
+
+  if (!res || !res.actionsAllowed || !res.snapshot) {
+    throw new Error(`calculator-kit evaluation failed: ${res?.reason || 'unknown'}`);
+  }
+  return res.snapshot.outputs;
 }
 
 function calculateAsk(askInput) {
@@ -165,40 +268,14 @@ function calculateAsk(askInput) {
   const requestedWithdrawalOre = clampOre(askInput?.withdrawalOre, 0);
   const closeAccountWithLoss = Boolean(askInput?.closeAccountWithLoss);
 
-  const withdrawalExceedsValue = requestedWithdrawalOre > marketValueOre;
-  const effectiveWithdrawalOre = Math.min(requestedWithdrawalOre, marketValueOre);
+  const out = _evaluateViaKit(
+    { marketValueOre, costBasisOre, unusedSkjermingOre, withdrawalOre: requestedWithdrawalOre, closeAccountWithLoss },
+    SAMPLE_STATE.direct,
+    'ask'
+  );
 
-  // First-in, first-out tax-free order on ASK: (1) cost basis, (2) accumulated skjerming.
-  const fromCostBasisOre = Math.min(effectiveWithdrawalOre, costBasisOre);
-  const afterCostBasisOre = effectiveWithdrawalOre - fromCostBasisOre;
-  const fromSkjermingOre = Math.min(afterCostBasisOre, unusedSkjermingOre);
-  const taxFreeUsedOre = fromCostBasisOre + fromSkjermingOre;
-  const taxableGainOre = Math.max(0, effectiveWithdrawalOre - taxFreeUsedOre);
-
-  const grossedUpOre = Math.round((taxableGainOre * OPPJUSTERING_NUM) / 100);
-  const taxOre = Math.round((taxableGainOre * EFFECTIVE_RATE_BPS) / 10000);
-  const netCashOre = effectiveWithdrawalOre - taxOre; // Exact conservation: netCashOre + taxOre === effectiveWithdrawalOre
-
-  const totalAccountGainOre = marketValueOre - costBasisOre;
-  const isAtLoss = marketValueOre < costBasisOre;
-  const isFullWithdrawal = marketValueOre > 0 && effectiveWithdrawalOre === marketValueOre;
-
-  // Deductible loss is only realized if the entire ASK is closed (opphor) at a net loss.
-  const deductibleLossOre = closeAccountWithLoss && isAtLoss && isFullWithdrawal
-    ? costBasisOre - marketValueOre
-    : 0;
-  const grossedUpLossOre = Math.round((deductibleLossOre * OPPJUSTERING_NUM) / 100);
-  const taxSavingFromLossOre = Math.round((deductibleLossOre * EFFECTIVE_RATE_BPS) / 10000);
-
-  const remainingValueOre = marketValueOre - effectiveWithdrawalOre;
-  const remainingCostBasisOre = costBasisOre - fromCostBasisOre;
-  const remainingSkjermingOre = unusedSkjermingOre - fromSkjermingOre;
-  const totalTaxFreeHeadroomOre = costBasisOre + unusedSkjermingOre;
-  const remainingTaxFreeHeadroomOre = remainingCostBasisOre + remainingSkjermingOre;
-
-  // Rebalancing comparison: tax saved by switching/reinvesting inside ASK vs selling outside ASK.
-  const fullAccountTaxableOre = Math.max(0, totalAccountGainOre - unusedSkjermingOre);
-  const outsideAskImmediateTaxOre = Math.round((fullAccountTaxableOre * EFFECTIVE_RATE_BPS) / 10000);
+  const effectiveWithdrawalOre = _bigToSafeOre(out.askEffectiveWithdrawal);
+  const taxOre = _bigToSafeOre(out.askTax);
   const withdrawalEffectivePct = effectiveWithdrawalOre > 0
     ? (taxOre / effectiveWithdrawalOre) * 100
     : 0;
@@ -210,27 +287,27 @@ function calculateAsk(askInput) {
     unusedSkjermingOre,
     requestedWithdrawalOre,
     effectiveWithdrawalOre,
-    withdrawalExceedsValue,
+    withdrawalExceedsValue: Boolean(out.askWithdrawalExceedsValue),
     closeAccountWithLoss,
-    fromCostBasisOre,
-    fromSkjermingOre,
-    taxFreeUsedOre,
-    taxableGainOre,
-    grossedUpOre,
+    fromCostBasisOre: _bigToSafeOre(out.askFromCostBasis),
+    fromSkjermingOre: _bigToSafeOre(out.askFromSkjerming),
+    taxFreeUsedOre: _bigToSafeOre(out.askTaxFreeUsed),
+    taxableGainOre: _bigToSafeOre(out.askTaxableGain),
+    grossedUpOre: _bigToSafeOre(out.askGrossedUp),
     taxOre,
-    netCashOre,
-    totalAccountGainOre,
-    isAtLoss,
-    isFullWithdrawal,
-    deductibleLossOre,
-    grossedUpLossOre,
-    taxSavingFromLossOre,
-    remainingValueOre,
-    remainingCostBasisOre,
-    remainingSkjermingOre,
-    totalTaxFreeHeadroomOre,
-    remainingTaxFreeHeadroomOre,
-    outsideAskImmediateTaxOre,
+    netCashOre: _bigToSafeOre(out.askNetCash),
+    totalAccountGainOre: _bigToSafeOre(out.askTotalAccountGain),
+    isAtLoss: Boolean(out.askIsAtLoss),
+    isFullWithdrawal: Boolean(out.askIsFullWithdrawal),
+    deductibleLossOre: _bigToSafeOre(out.askDeductibleLoss),
+    grossedUpLossOre: _bigToSafeOre(out.askGrossedUpLoss),
+    taxSavingFromLossOre: _bigToSafeOre(out.askTaxSavingFromLoss),
+    remainingValueOre: _bigToSafeOre(out.askRemainingValue),
+    remainingCostBasisOre: _bigToSafeOre(out.askRemainingCostBasis),
+    remainingSkjermingOre: _bigToSafeOre(out.askRemainingSkjerming),
+    totalTaxFreeHeadroomOre: _bigToSafeOre(out.askTotalTaxFreeHeadroom),
+    remainingTaxFreeHeadroomOre: _bigToSafeOre(out.askRemainingTaxFreeHeadroom),
+    outsideAskImmediateTaxOre: _bigToSafeOre(out.askOutsideImmediateTax),
     withdrawalEffectivePct
   };
 }
@@ -241,62 +318,94 @@ function calculateDirect(directInput) {
   const costBasisOre = kind === 'dividend' ? 0 : clampOre(directInput?.costBasisOre, 0);
   const skjermingOre = clampOre(directInput?.skjermingOre, 0);
 
-  const rawGainOre = proceedsOre - costBasisOre;
-  let usedSkjermingOre = 0;
-  let taxableGainOre = 0;
-  let grossedUpOre = 0;
-  let taxOre = 0;
-  let netCashOre = proceedsOre;
-  let deductibleLossOre = 0;
-  let grossedUpLossOre = 0;
-  let taxSavingFromLossOre = 0;
+  const out = _evaluateViaKit(
+    SAMPLE_STATE.ask,
+    { kind, proceedsOre, costBasisOre, skjermingOre },
+    'direct'
+  );
 
-  if (rawGainOre >= 0) {
-    usedSkjermingOre = Math.min(rawGainOre, skjermingOre);
-    taxableGainOre = rawGainOre - usedSkjermingOre;
-    grossedUpOre = Math.round((taxableGainOre * OPPJUSTERING_NUM) / 100);
-    taxOre = Math.round((taxableGainOre * EFFECTIVE_RATE_BPS) / 10000);
-    netCashOre = proceedsOre - taxOre; // Exact conservation: netCashOre + taxOre === proceedsOre
-  } else {
-    deductibleLossOre = Math.abs(rawGainOre);
-    grossedUpLossOre = Math.round((deductibleLossOre * OPPJUSTERING_NUM) / 100);
-    taxSavingFromLossOre = Math.round((deductibleLossOre * EFFECTIVE_RATE_BPS) / 10000);
-    netCashOre = proceedsOre;
-  }
-
-  const unusedCarryforwardSkjermingOre = rawGainOre >= 0
-    ? Math.max(0, skjermingOre - usedSkjermingOre)
-    : skjermingOre;
-
-  // What if the exact same dividend or gain occurred inside an ASK without withdrawal?
-  const askDeferredTaxOre = taxOre;
+  const taxOre = _bigToSafeOre(out.directTax);
   const effectivePct = proceedsOre > 0 ? (taxOre / proceedsOre) * 100 : 0;
 
   return {
     mode: 'direct',
     kind,
     proceedsOre,
-    costBasisOre,
+    costBasisOre: _bigToSafeOre(out.directEffectiveCostBasis),
     skjermingOre,
-    rawGainOre,
-    usedSkjermingOre,
-    unusedCarryforwardSkjermingOre,
-    taxableGainOre,
-    grossedUpOre,
+    rawGainOre: _bigToSafeOre(out.directRawGain),
+    usedSkjermingOre: _bigToSafeOre(out.directUsedSkjerming),
+    unusedCarryforwardSkjermingOre: _bigToSafeOre(out.directUnusedCarryforwardSkjerming),
+    taxableGainOre: _bigToSafeOre(out.directTaxableGain),
+    grossedUpOre: _bigToSafeOre(out.directGrossedUp),
     taxOre,
-    netCashOre,
-    deductibleLossOre,
-    grossedUpLossOre,
-    taxSavingFromLossOre,
-    askDeferredTaxOre,
+    netCashOre: _bigToSafeOre(out.directNetCash),
+    deductibleLossOre: _bigToSafeOre(out.directDeductibleLoss),
+    grossedUpLossOre: _bigToSafeOre(out.directGrossedUpLoss),
+    taxSavingFromLossOre: _bigToSafeOre(out.directTaxSavingFromLoss),
+    askDeferredTaxOre: taxOre,
     effectivePct
   };
 }
 
 function evaluateState(stateInput) {
   const state = normalizeState(stateInput);
-  const ask = calculateAsk(state.ask);
-  const direct = calculateDirect(state.direct);
+  const out = _evaluateViaKit(state.ask, state.direct, state.mode);
+
+  const askEffectiveWithdrawalOre = _bigToSafeOre(out.askEffectiveWithdrawal);
+  const askTaxOre = _bigToSafeOre(out.askTax);
+  const ask = {
+    mode: 'ask',
+    marketValueOre: state.ask.marketValueOre,
+    costBasisOre: state.ask.costBasisOre,
+    unusedSkjermingOre: state.ask.unusedSkjermingOre,
+    requestedWithdrawalOre: state.ask.withdrawalOre,
+    effectiveWithdrawalOre: askEffectiveWithdrawalOre,
+    withdrawalExceedsValue: Boolean(out.askWithdrawalExceedsValue),
+    closeAccountWithLoss: state.ask.closeAccountWithLoss,
+    fromCostBasisOre: _bigToSafeOre(out.askFromCostBasis),
+    fromSkjermingOre: _bigToSafeOre(out.askFromSkjerming),
+    taxFreeUsedOre: _bigToSafeOre(out.askTaxFreeUsed),
+    taxableGainOre: _bigToSafeOre(out.askTaxableGain),
+    grossedUpOre: _bigToSafeOre(out.askGrossedUp),
+    taxOre: askTaxOre,
+    netCashOre: _bigToSafeOre(out.askNetCash),
+    totalAccountGainOre: _bigToSafeOre(out.askTotalAccountGain),
+    isAtLoss: Boolean(out.askIsAtLoss),
+    isFullWithdrawal: Boolean(out.askIsFullWithdrawal),
+    deductibleLossOre: _bigToSafeOre(out.askDeductibleLoss),
+    grossedUpLossOre: _bigToSafeOre(out.askGrossedUpLoss),
+    taxSavingFromLossOre: _bigToSafeOre(out.askTaxSavingFromLoss),
+    remainingValueOre: _bigToSafeOre(out.askRemainingValue),
+    remainingCostBasisOre: _bigToSafeOre(out.askRemainingCostBasis),
+    remainingSkjermingOre: _bigToSafeOre(out.askRemainingSkjerming),
+    totalTaxFreeHeadroomOre: _bigToSafeOre(out.askTotalTaxFreeHeadroom),
+    remainingTaxFreeHeadroomOre: _bigToSafeOre(out.askRemainingTaxFreeHeadroom),
+    outsideAskImmediateTaxOre: _bigToSafeOre(out.askOutsideImmediateTax),
+    withdrawalEffectivePct: askEffectiveWithdrawalOre > 0 ? (askTaxOre / askEffectiveWithdrawalOre) * 100 : 0
+  };
+
+  const directTaxOre = _bigToSafeOre(out.directTax);
+  const direct = {
+    mode: 'direct',
+    kind: state.direct.kind,
+    proceedsOre: state.direct.proceedsOre,
+    costBasisOre: _bigToSafeOre(out.directEffectiveCostBasis),
+    skjermingOre: state.direct.skjermingOre,
+    rawGainOre: _bigToSafeOre(out.directRawGain),
+    usedSkjermingOre: _bigToSafeOre(out.directUsedSkjerming),
+    unusedCarryforwardSkjermingOre: _bigToSafeOre(out.directUnusedCarryforwardSkjerming),
+    taxableGainOre: _bigToSafeOre(out.directTaxableGain),
+    grossedUpOre: _bigToSafeOre(out.directGrossedUp),
+    taxOre: directTaxOre,
+    netCashOre: _bigToSafeOre(out.directNetCash),
+    deductibleLossOre: _bigToSafeOre(out.directDeductibleLoss),
+    grossedUpLossOre: _bigToSafeOre(out.directGrossedUpLoss),
+    taxSavingFromLossOre: _bigToSafeOre(out.directTaxSavingFromLoss),
+    askDeferredTaxOre: directTaxOre,
+    effectivePct: state.direct.proceedsOre > 0 ? (directTaxOre / state.direct.proceedsOre) * 100 : 0
+  };
+
   const estimatedSkjermingOre = estimateSkjermingOre(
     state.estimator.lowestDepositOre,
     state.estimator.years,
@@ -358,15 +467,12 @@ function decodeHashState(hashStr, fallbackState = SAMPLE_STATE) {
 }
 
 function csvSafeCell(val) {
-  const str = String(val ?? '');
-  const escaped = /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
-  if (/[",\n\r]/.test(escaped)) return '"' + escaped.replaceAll('"', '""') + '"';
-  return escaped;
+  return _CK.formatCsvCell({ kind: 'text', value: String(val ?? '') });
 }
 
 function buildCsv(evalResult, labels) {
   const l = labels || {};
-  const fmtNok = ore => (ore / 100).toFixed(2);
+  const numCell = ore => ({ kind: 'validated-number', minor: BigInt(clampOre(ore, 0)), digits: 2 });
   const rows = [
     [l.colItem || 'Item', l.colAmount || 'Amount (NOK)', l.colNote || 'Rule / Note'],
     [l.rowRegion || 'Jurisdiction', LAW_META.region, `${LAW_META.authority} (${LAW_META.taxYear})`]
@@ -375,36 +481,36 @@ function buildCsv(evalResult, labels) {
     const a = evalResult.ask;
     rows.push(
       [l.rowMode || 'Mode', 'ASK', 'Aksjesparekonto (Skatteloven § 10-21)'],
-      [l.rowMarketVal || 'ASK market value', fmtNok(a.marketValueOre), ''],
-      [l.rowCostBasis || 'Cost basis (innskudd)', fmtNok(a.costBasisOre), 'Tax-free first'],
-      [l.rowSkjerming || 'Unused skjermingsfradrag', fmtNok(a.unusedSkjermingOre), 'Tax-free second'],
-      [l.rowWithdrawal || 'Planned withdrawal', fmtNok(a.effectiveWithdrawalOre), ''],
-      [l.rowTaxFreeUsed || 'Tax-free part of withdrawal', fmtNok(a.taxFreeUsedOre), 'Deposits + skjerming'],
-      [l.rowTaxableGain || 'Taxable gain', fmtNok(a.taxableGainOre), ''],
-      [l.rowGrossedUp || 'Grossed-up base (x1.72)', fmtNok(a.grossedUpOre), 'Oppjusteringsfaktor 1.72'],
-      [l.rowTax || 'Estimated tax (37.84%)', fmtNok(a.taxOre), '22% x 1.72 = 37.84%'],
-      [l.rowNetCash || 'Net cash after tax', fmtNok(a.netCashOre), '']
+      [l.rowMarketVal || 'ASK market value', numCell(a.marketValueOre), ''],
+      [l.rowCostBasis || 'Cost basis (innskudd)', numCell(a.costBasisOre), 'Tax-free first'],
+      [l.rowSkjerming || 'Unused skjermingsfradrag', numCell(a.unusedSkjermingOre), 'Tax-free second'],
+      [l.rowWithdrawal || 'Planned withdrawal', numCell(a.effectiveWithdrawalOre), ''],
+      [l.rowTaxFreeUsed || 'Tax-free part of withdrawal', numCell(a.taxFreeUsedOre), 'Deposits + skjerming'],
+      [l.rowTaxableGain || 'Taxable gain', numCell(a.taxableGainOre), ''],
+      [l.rowGrossedUp || 'Grossed-up base (x1.72)', numCell(a.grossedUpOre), 'Oppjusteringsfaktor 1.72'],
+      [l.rowTax || 'Estimated tax (37.84%)', numCell(a.taxOre), '22% x 1.72 = 37.84%'],
+      [l.rowNetCash || 'Net cash after tax', numCell(a.netCashOre), '']
     );
     if (a.deductibleLossOre > 0) {
       rows.push(
-        [l.rowLoss || 'Deductible loss (ASK closed)', fmtNok(a.deductibleLossOre), 'Opphor av konto'],
-        [l.rowTaxSaving || 'Tax deduction value (37.84%)', fmtNok(a.taxSavingFromLossOre), '']
+        [l.rowLoss || 'Deductible loss (ASK closed)', numCell(a.deductibleLossOre), 'Opphor av konto'],
+        [l.rowTaxSaving || 'Tax deduction value (37.84%)', numCell(a.taxSavingFromLossOre), '']
       );
     }
   } else {
     const d = evalResult.direct;
     rows.push(
       [l.rowMode || 'Mode', d.kind === 'dividend' ? 'Dividend (outside ASK)' : 'Share sale (outside ASK)', 'Aksjonærmodellen'],
-      [l.rowProceeds || 'Gross proceeds / dividend', fmtNok(d.proceedsOre), ''],
-      [l.rowCostBasisDirect || 'Share cost basis', fmtNok(d.costBasisOre), ''],
-      [l.rowSkjermingDirect || 'Skjermingsfradrag', fmtNok(d.skjermingOre), ''],
-      [l.rowTaxableGain || 'Taxable gain / dividend', fmtNok(d.taxableGainOre), ''],
-      [l.rowGrossedUp || 'Grossed-up base (x1.72)', fmtNok(d.grossedUpOre), 'Oppjusteringsfaktor 1.72'],
-      [l.rowTax || 'Estimated tax (37.84%)', fmtNok(d.taxOre), '22% x 1.72 = 37.84%'],
-      [l.rowNetCash || 'Net cash after tax', fmtNok(d.netCashOre), '']
+      [l.rowProceeds || 'Gross proceeds / dividend', numCell(d.proceedsOre), ''],
+      [l.rowCostBasisDirect || 'Share cost basis', numCell(d.costBasisOre), ''],
+      [l.rowSkjermingDirect || 'Skjermingsfradrag', numCell(d.skjermingOre), ''],
+      [l.rowTaxableGain || 'Taxable gain / dividend', numCell(d.taxableGainOre), ''],
+      [l.rowGrossedUp || 'Grossed-up base (x1.72)', numCell(d.grossedUpOre), 'Oppjusteringsfaktor 1.72'],
+      [l.rowTax || 'Estimated tax (37.84%)', numCell(d.taxOre), '22% x 1.72 = 37.84%'],
+      [l.rowNetCash || 'Net cash after tax', numCell(d.netCashOre), '']
     );
   }
-  return '\uFEFF' + rows.map(r => r.map(csvSafeCell).join(',')).join('\r\n') + '\r\n';
+  return _CK.serializeCsvWithBom(rows);
 }
 
 if (typeof module !== 'undefined') {
@@ -417,6 +523,7 @@ if (typeof module !== 'undefined') {
     SAMPLE_STATE,
     isLawReviewDue,
     clampOre,
+    parseStrictNokInput,
     parseNokToOre,
     normalizeState,
     estimateSkjermingOre,

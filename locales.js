@@ -129,7 +129,9 @@ const messages = {
     "latest": "Du har nyeste versjon.",
     "updated": "Oppdatering lagret. Aktiveres ved neste åpning.",
     "updateFailed": "Oppdatering feilet. Prøv igjen når du er på nett.",
-    "shareApp": "Del denne appen"
+    "shareApp": "Del denne appen",
+    "invalidDraftWarn": "Ugyldig beløp — oppgi et tall ≥ 0 (maks 2 desimaler).",
+    "emptyDraftWarn": "Beløp kan ikke være tomt — oppgi 0 eller høyere."
   },
   "en": {
     "name": "English",
@@ -258,7 +260,9 @@ const messages = {
     "latest": "Already up to date.",
     "updated": "Update saved. It will apply next time you open the app.",
     "updateFailed": "Update failed. Try again when online.",
-    "shareApp": "Share this app"
+    "shareApp": "Share this app",
+    "invalidDraftWarn": "Invalid amount — enter a non-negative number (max 2 decimals).",
+    "emptyDraftWarn": "Amount cannot be empty — enter 0 or greater."
   }
 };
 

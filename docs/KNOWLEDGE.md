@@ -1,6 +1,6 @@
 # no-ask-skatt 專案知識庫
 
-> 最後壓縮日期：2026-12-27
+> 最後壓縮日期：2027-01-01
 > 本檔為 `no-ask-skatt` 專案專屬知識（純標準 Markdown、隨專案 Git 保存，換任何 AI 皆可無痛接手；壓縮後 ≤ 150 行）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
 
 ## ⚠️ 待裁決衝突／待確認是否過時
@@ -33,10 +33,13 @@
 
 ### 踩坑與解法（防重踩）
 - 2026-12-27｜**`parseNokToOre` 英文千分位逗號縮水 1,000 倍**｜初版直接套用 `lastComma > lastDot` 邏輯，導致 `"380,000"` 在沒有小數點時被轉成 `380.000`（380 kr）。解法：於多組千分位或單一 `d{1,3},d{3}` 群組明確剝除千分位分隔符，並於 `verify.mjs` 加入多格式邊界單元測試 `[promote:family]`。
+- 2027-01-01｜**`calculator-kit` 同位取代 3 坑**｜① `checkLawReviewDue` 依 `Europe/Oslo`（UTC+1）判定日期，導致 `2027-01-15T23:59:59Z` 被視為 `2027-01-16`；轉接層 `isLawReviewDue` 顯式傳入 `timeZone: 'UTC'` 維持既有契約。② `descriptor` 的 `maxDagDepth: 32` 無法展開 50 年逐年複利 `skjermingsfradrag`，保留 `BigInt` `divRoundBigInt(..., 'HALF_UP')` 輔助函式並提案增設迴圈原語。③ `origin/main` 的 `#helpShareApp` 使用了 `window.prompt('URL', u)` 觸發 `stability-lint` error；改為 `execCommand('copy')` + Top-layer Toast，並將 `[hidden]` 移出 `@media screen` 解決列印外洩警告。
+- 2027-01-01｜**`1.72 × 22%` 直接乘 vs 兩階段捨入**｜整數 NOK 金額兩者恆等（`100k` 皆為 exact integer），僅小數 øre 約 5.4% 差 ±1 øre；採直接 `3784 / 10000`（`HALF_UP`）同時對齊舊引擎與 `LAW-SPEC.md` `# = round2(taxableWithdrawalNok * 0.3784)`，避免二次捨入偏差。
+- 2027-01-01｜**`NO-ASK-SKATT-P2-001` 草稿防護升級**｜舊本機候選 IIFE 以 `.replace(',', '.')` 判斷 `#askWithdrawal` 會誤擋 `1,250,000` 與 `380,000.50`；升級為 `parseStrictNokInput` 內建於 `wireNokInput`（涵蓋全 NOK 欄位），負值／空值／畸形輸入保留原輸入字串並顯示 `role="alert"`、隱藏衍生結果、停用分享／列印／CSV，合法群組格式與 `0` 即時恢復。
 
 ### 🚫 故意不做／已否決方案
 - 2026-12-27｜**不做自動連線抓取 Skatteetaten 或銀行 API**｜嚴守 100% 離線與零上傳隱私底線。
 
 ## 📥 第四層：近期討論收件區（待壓縮）
 
-（已完成首版整理，無待壓縮項目）
+- 2027-01-01｜開工前發現 `origin/main` 已推進至 `v002`（`9b13236`、`0f7fd78`），已先 rebase `docs/LAW-SPEC.md` 至 `origin/main` 再整合 `v002` 本機候選與 `calculator-kit` 產出 `v003`，零覆蓋遠端既有工作。

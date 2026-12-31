@@ -1,0 +1,568 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "no-ask-skatt",
+  "cases": [
+    {
+      "id": "NO-ASK-SC1-BELOW-BASIS",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21",
+        "https://www.skatteetaten.no/person/skatt/hjelp-til-riktig-skatt/aksjer-og-verdipapirer/om/aksjesparekonto-ask/"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "300000",
+        "costBasis": "200000",
+        "unusedSkjerming": "0",
+        "withdrawal": "150000",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askEffectiveWithdrawal": "15000000",
+        "askFromCostBasis": "15000000",
+        "askFromSkjerming": "0",
+        "askTaxableGain": "0",
+        "askTax": "0",
+        "askNetCash": "15000000"
+      },
+      "derivation": [
+        "LAW-SPEC Spot Check 1: deposit NOK 200,000, withdraw NOK 150,000 <= cost basis",
+        "fromCostBasis = min(150,000, 200,000) = 150,000 NOK (15,000,000 øre)",
+        "taxableGain = 0 NOK, tax = 0 NOK, netCash = 150,000 NOK"
+      ]
+    },
+    {
+      "id": "NO-ASK-SC2-EXACT-BASIS-SKJERMING",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21",
+        "https://www.skatteetaten.no/person/skatt/hjelp-til-riktig-skatt/aksjer-og-verdipapirer/om/aksjesparekonto-ask/"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "300000",
+        "costBasis": "200000",
+        "unusedSkjerming": "10000",
+        "withdrawal": "210000",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askTaxFreeUsed": "21000000",
+        "askTaxableGain": "0",
+        "askTax": "0",
+        "askNetCash": "21000000",
+        "askRemainingCostBasis": "0",
+        "askRemainingSkjerming": "0"
+      },
+      "derivation": [
+        "LAW-SPEC Spot Check 2: taxFreeLimit = 200,000 + 10,000 = 210,000 NOK",
+        "withdrawal = 210,000 NOK exactly exhausts cost basis + skjerming",
+        "taxableGain = 0 NOK, tax = 0 NOK, netCash = 210,000 NOK"
+      ]
+    },
+    {
+      "id": "NO-ASK-SC3-TAXABLE-100K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21",
+        "https://www.skatteetaten.no/satser/alminnelig-inntekt/"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "400000",
+        "costBasis": "200000",
+        "unusedSkjerming": "0",
+        "withdrawal": "300000",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askTaxableGain": "10000000",
+        "askGrossedUp": "17200000",
+        "askTax": "3784000",
+        "askNetCash": "26216000"
+      },
+      "derivation": [
+        "LAW-SPEC Spot Check 3: taxable = 300,000 - 200,000 = 100,000 NOK",
+        "grossedUp = 100,000 × 1.72 = 172,000 NOK (17,200,000 øre)",
+        "tax = 172,000 × 0.22 = 100,000 × 0.3784 = 37,840 NOK (3,784,000 øre)",
+        "netCash = 300,000 - 37,840 = 262,160 NOK (26,216,000 øre)"
+      ]
+    },
+    {
+      "id": "NO-ASK-SC4-WITH-SKJERMING-85K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21",
+        "https://www.skatteetaten.no/satser/alminnelig-inntekt/"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "400000",
+        "costBasis": "200000",
+        "unusedSkjerming": "15000",
+        "withdrawal": "300000",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askTaxFreeUsed": "21500000",
+        "askTaxableGain": "8500000",
+        "askGrossedUp": "14620000",
+        "askTax": "3216400",
+        "askNetCash": "26783600"
+      },
+      "derivation": [
+        "LAW-SPEC Spot Check 4: taxFreeLimit = 200,000 + 15,000 = 215,000 NOK",
+        "taxable = 300,000 - 215,000 = 85,000 NOK",
+        "grossedUp = 85,000 × 1.72 = 146,200 NOK",
+        "tax = 85,000 × 0.3784 = 32,164 NOK (3,216,400 øre)",
+        "netCash = 300,000 - 32,164 = 267,836 NOK"
+      ]
+    },
+    {
+      "id": "NO-ASK-SC5-ZERO-WITHDRAWAL",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "500000",
+        "costBasis": "200000",
+        "unusedSkjerming": "10000",
+        "withdrawal": "0",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askEffectiveWithdrawal": "0",
+        "askTaxableGain": "0",
+        "askTax": "0",
+        "askNetCash": "0",
+        "askRemainingValue": "50000000"
+      },
+      "derivation": [
+        "LAW-SPEC Spot Check 5: sale/rebalancing inside ASK with NOK 0 cash withdrawal",
+        "Tax is deferred indefinitely until withdrawal -> tax = 0 NOK"
+      ]
+    },
+    {
+      "id": "NO-ASK-SAMPLE-380K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21",
+        "https://www.skatteetaten.no/satser/alminnelig-inntekt/"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "520000",
+        "costBasis": "320000",
+        "unusedSkjerming": "28500",
+        "withdrawal": "380000",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askFromCostBasis": "32000000",
+        "askFromSkjerming": "2850000",
+        "askTaxFreeUsed": "34850000",
+        "askTaxableGain": "3150000",
+        "askGrossedUp": "5418000",
+        "askTax": "1191960",
+        "askNetCash": "36808040",
+        "askOutsideImmediateTax": "6489560"
+      },
+      "derivation": [
+        "taxFree = 320,000 + 28,500 = 348,500 NOK",
+        "taxable = 380,000 - 348,500 = 31,500 NOK",
+        "tax = 31,500 × 0.3784 = 11,919.60 NOK (1,191,960 øre)",
+        "netCash = 380,000 - 11,919.60 = 368,080.40 NOK",
+        "fullAccountTaxable = 520,000 - 320,000 - 28,500 = 171,500 -> outsideAskImmediateTax = 64,895.60 NOK"
+      ]
+    },
+    {
+      "id": "NO-ASK-OVER-MARKET-VALUE-CLAMP",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21",
+        "no-ask-skatt CODEX-REVIEW"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "520000",
+        "costBasis": "320000",
+        "unusedSkjerming": "28500",
+        "withdrawal": "620000",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askWithdrawalExceedsValue": true,
+        "askEffectiveWithdrawal": "52000000",
+        "askTaxableGain": "17150000",
+        "askTax": "6489560",
+        "askNetCash": "45510440",
+        "askRemainingValue": "0"
+      },
+      "derivation": [
+        "withdrawal 620,000 > marketValue 520,000 -> clamped to 520,000 NOK with exceeds flag",
+        "taxable = 520,000 - 348,500 = 171,500 NOK",
+        "tax = 171,500 × 0.3784 = 64,895.60 NOK (6,489,560 øre)",
+        "netCash = 520,000 - 64,895.60 = 455,104.40 NOK (45,510,440 øre)"
+      ]
+    },
+    {
+      "id": "NO-ASK-LOSS-PARTIAL-ZERO-DEDUCTION",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "200000",
+        "costBasis": "300000",
+        "unusedSkjerming": "10000",
+        "withdrawal": "200000",
+        "closeAccountWithLoss": false
+      },
+      "expected": {
+        "askIsAtLoss": true,
+        "askIsFullWithdrawal": true,
+        "askDeductibleLoss": "0",
+        "askTaxSavingFromLoss": "0",
+        "askTax": "0"
+      },
+      "derivation": [
+        "Account at loss (200,000 < 300,000), but closeAccountWithLoss=false",
+        "Loss deduction on ASK only triggers on full account closure (opphør av ASK)"
+      ]
+    },
+    {
+      "id": "NO-ASK-LOSS-CLOSURE-DEDUCTION",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-21",
+        "https://www.skatteetaten.no/satser/alminnelig-inntekt/"
+      ],
+      "input": {
+        "mode": "ask",
+        "marketValue": "200000",
+        "costBasis": "300000",
+        "unusedSkjerming": "10000",
+        "withdrawal": "200000",
+        "closeAccountWithLoss": true
+      },
+      "expected": {
+        "askDeductibleLoss": "10000000",
+        "askGrossedUpLoss": "17200000",
+        "askTaxSavingFromLoss": "3784000",
+        "askNetCash": "20000000"
+      },
+      "derivation": [
+        "Full closure at loss: deductibleLoss = 300,000 - 200,000 = 100,000 NOK",
+        "grossedUpLoss = 100,000 × 1.72 = 172,000 NOK",
+        "taxSaving = 100,000 × 0.3784 = 37,840 NOK (3,784,000 øre)"
+      ]
+    },
+    {
+      "id": "NO-DIRECT-DIVIDEND-SAMPLE-50K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-11",
+        "https://www.skatteetaten.no/satser/alminnelig-inntekt/"
+      ],
+      "input": {
+        "mode": "direct",
+        "directKind": "dividend",
+        "directProceeds": "50000",
+        "directCostBasis": "20000",
+        "directSkjerming": "4200"
+      },
+      "expected": {
+        "directEffectiveCostBasis": "0",
+        "directTaxableGain": "4580000",
+        "directGrossedUp": "7877600",
+        "directTax": "1733072",
+        "directNetCash": "3266928",
+        "activeTax": "1733072"
+      },
+      "derivation": [
+        "Dividend ignores costBasis -> effectiveCostBasis = 0",
+        "taxable = 50,000 - 4,200 = 45,800 NOK",
+        "tax = 45,800 × 0.3784 = 17,330.72 NOK (1,733,072 øre)",
+        "netCash = 50,000 - 17,330.72 = 32,669.28 NOK (3,266,928 øre)"
+      ]
+    },
+    {
+      "id": "NO-DIRECT-SALE-LOSS",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-31",
+        "https://www.skatteetaten.no/satser/alminnelig-inntekt/"
+      ],
+      "input": {
+        "mode": "direct",
+        "directKind": "sale",
+        "directProceeds": "120000",
+        "directCostBasis": "150000",
+        "directSkjerming": "5000"
+      },
+      "expected": {
+        "directRawGain": "-3000000",
+        "directUsedSkjerming": "0",
+        "directUnusedCarryforwardSkjerming": "500000",
+        "directDeductibleLoss": "3000000",
+        "directTaxSavingFromLoss": "1135200",
+        "directTax": "0",
+        "directNetCash": "12000000"
+      },
+      "derivation": [
+        "rawGain = 120,000 - 150,000 = -30,000 NOK (loss)",
+        "skjerming is untouched (carryforward = 5,000 NOK)",
+        "taxSaving = 30,000 × 0.3784 = 11,352 NOK (1,135,200 øre)"
+      ]
+    },
+    {
+      "id": "NO-DIRECT-SALE-GAIN-CONSERVATION",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "no-ask-2025-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "Skatteloven § 10-31",
+        "https://www.skatteetaten.no/satser/alminnelig-inntekt/"
+      ],
+      "input": {
+        "mode": "direct",
+        "directKind": "sale",
+        "directProceeds": "500000",
+        "directCostBasis": "300000",
+        "directSkjerming": "25000"
+      },
+      "expected": {
+        "directRawGain": "20000000",
+        "directUsedSkjerming": "2500000",
+        "directUnusedCarryforwardSkjerming": "0",
+        "directTaxableGain": "17500000",
+        "directTax": "6622000",
+        "directNetCash": "43378000"
+      },
+      "derivation": [
+        "rawGain = 500,000 - 300,000 = 200,000 NOK",
+        "taxable = 200,000 - 25,000 = 175,000 NOK",
+        "tax = 175,000 × 0.3784 = 66,220 NOK (6,622,000 øre)",
+        "netCash = 500,000 - 66,220 = 433,780 NOK (43,378,000 øre)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "NO-ASK-AMOUNT-001: Non-negative NOK with 2 decimal digits (øre) up to 100B NOK, grouping & full-width digits",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": true,
+      "allowSpaceGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "10000000000000",
+      "grouped": [
+        "380,000.50",
+        38000050
+      ],
+      "extra": [
+        [
+          "380 000",
+          38000000
+        ],
+        [
+          "1,250,000",
+          125000000
+        ],
+        [
+          "1,23",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "12.345",
+          null
+        ],
+        [
+          "１００",
+          10000
+        ],
+        [
+          "100000000000.01",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "withdrawalField": {
+        "basis": "NO-ASK-FIELD-001: Invalid or negative withdrawal retracts tax output and recovers cleanly (NO-ASK-SKATT-P2-001)",
+        "field": "withdrawal",
+        "outputId": "askTax",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "380000",
+          1191960
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "1,2,3",
+            null
+          ],
+          [
+            "100.123",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "380,000",
+            1191960
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "taxFreeHeadroomBoundary": {
+        "basis": "NO-ASK-BOUNDARY-TAXFREE: Crossing costBasis + unusedSkjerming (210,000.00 NOK) turns taxableGain from 0 to 1 øre",
+        "field": "withdrawal",
+        "outputId": "askTaxableGain",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          {
+            "costBasis": "200000",
+            "unusedSkjerming": "10000",
+            "marketValue": "500000",
+            "withdrawal": "209999.99"
+          },
+          0
+        ],
+        "at": [
+          {
+            "costBasis": "200000",
+            "unusedSkjerming": "10000",
+            "marketValue": "500000",
+            "withdrawal": "210000.00"
+          },
+          0
+        ],
+        "after": [
+          {
+            "costBasis": "200000",
+            "unusedSkjerming": "10000",
+            "marketValue": "500000",
+            "withdrawal": "210000.01"
+          },
+          1
+        ]
+      },
+      "withdrawalCapBoundary": {
+        "basis": "NO-ASK-BOUNDARY-CAP: Withdrawal above market value 520,000.00 NOK triggers clamped warning flag",
+        "field": "withdrawal",
+        "outputId": "askWithdrawalExceedsValue",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          {
+            "marketValue": "520000",
+            "withdrawal": "519999.99"
+          },
+          false
+        ],
+        "at": [
+          {
+            "marketValue": "520000",
+            "withdrawal": "520000.00"
+          },
+          false
+        ],
+        "after": [
+          {
+            "marketValue": "520000",
+            "withdrawal": "520000.01"
+          },
+          true
+        ]
+      },
+      "askLossClosureBoundary": {
+        "basis": "NO-ASK-BOUNDARY-LOSS-CLOSURE: Full closure loss deduction unlocks only at 100% withdrawal (200,000.00 NOK)",
+        "field": "withdrawal",
+        "outputId": "askDeductibleLoss",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          {
+            "costBasis": "300000",
+            "marketValue": "200000",
+            "closeAccountWithLoss": true,
+            "withdrawal": "199999.99"
+          },
+          0
+        ],
+        "at": [
+          {
+            "costBasis": "300000",
+            "marketValue": "200000",
+            "closeAccountWithLoss": true,
+            "withdrawal": "200000.00"
+          },
+          10000000
+        ],
+        "after": [
+          {
+            "costBasis": "300000",
+            "marketValue": "200000",
+            "closeAccountWithLoss": true,
+            "withdrawal": "200000.01"
+          },
+          10000000
+        ]
+      }
+    }
+  }
+}

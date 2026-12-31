@@ -10,6 +10,66 @@
   let undoSnapshot = null;
   let toastTimer = 0;
   let choice = null;
+  const invalidDrafts = new Map(); // inputId -> 'emptyDraftWarn' | 'invalidDraftWarn'
+  const ASK_FIELDS = ['askMarketValue', 'askCostBasis', 'askSkjerming', 'askWithdrawal'];
+  const DIRECT_FIELDS = ['directProceeds', 'directCostBasis', 'directSkjerming'];
+  const RESULT_OUTPUT_SELECTORS = '#mobileMiniResult,#panelAnalysis,#panelReport,#withdrawalWarn';
+
+  function hasActiveDraftError() {
+    const activeIds = state.mode === 'ask'
+      ? ASK_FIELDS
+      : (state.direct.kind === 'sale' ? DIRECT_FIELDS : ['directProceeds', 'directSkjerming']);
+    return activeIds.some(id => invalidDrafts.has(id));
+  }
+
+  function syncDraftGuardUi() {
+    const blocked = hasActiveDraftError();
+    document.querySelectorAll(RESULT_OUTPUT_SELECTORS).forEach(node => {
+      node.classList.toggle('pending-value', blocked);
+    });
+    for (const id of ['shareBtn', 'printBtn', 'exportCsvBtn']) {
+      const btn = el(id);
+      if (btn) btn.disabled = blocked;
+    }
+    const estBlocked = invalidDrafts.has('estDeposit');
+    const estVal = el('estPreviewVal');
+    if (estVal) estVal.classList.toggle('pending-value', estBlocked);
+    const estBtn = el('applyEstBtn');
+    if (estBtn) estBtn.disabled = estBlocked;
+  }
+
+  function setFieldDraftError(input, msgKey) {
+    if (!input) return;
+    const alertId = input.id === 'askWithdrawal' ? 'draftAlert' : `draftAlert-${input.id}`;
+    let alertEl = el(alertId);
+    if (!msgKey) {
+      invalidDrafts.delete(input.id);
+      if (alertEl) alertEl.remove();
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-errormessage');
+      syncDraftGuardUi();
+      return;
+    }
+    invalidDrafts.set(input.id, msgKey);
+    if (!alertEl) {
+      alertEl = document.createElement('small');
+      alertEl.id = alertId;
+      alertEl.className = 'draft-alert';
+      alertEl.setAttribute('role', 'alert');
+      input.insertAdjacentElement('afterend', alertEl);
+    }
+    alertEl.textContent = '⚠ ' + t(msgKey);
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-errormessage', alertId);
+    syncDraftGuardUi();
+  }
+
+  function clearAllDraftErrors() {
+    for (const id of [...invalidDrafts.keys()]) {
+      setFieldDraftError(el(id), null);
+    }
+    syncDraftGuardUi();
+  }
 
   function loadInitialLanguage() {
     try {
@@ -443,6 +503,12 @@
 
     renderLawBanner();
     syncInputsFromState(true);
+    for (const [id, msgKey] of invalidDrafts.entries()) {
+      const alertId = id === 'askWithdrawal' ? 'draftAlert' : `draftAlert-${id}`;
+      const alertEl = el(alertId);
+      if (alertEl) alertEl.textContent = '⚠ ' + t(msgKey);
+    }
+    syncDraftGuardUi();
     render();
   }
 
@@ -463,6 +529,7 @@
   function applySnapshotWithUndo(nextState, toastMsg) {
     undoSnapshot = normalizeState(state);
     state = normalizeState(nextState);
+    clearAllDraftErrors();
     saveState();
     syncInputsFromState(true);
     render();
@@ -477,21 +544,25 @@
     el('modeAsk')?.addEventListener('click', () => {
       state.mode = 'ask';
       saveState();
+      syncDraftGuardUi();
       render();
     });
     el('modeDirect')?.addEventListener('click', () => {
       state.mode = 'direct';
       saveState();
+      syncDraftGuardUi();
       render();
     });
     el('kindDividend')?.addEventListener('click', () => {
       state.direct.kind = 'dividend';
       saveState();
+      syncDraftGuardUi();
       render();
     });
     el('kindSale')?.addEventListener('click', () => {
       state.direct.kind = 'sale';
       saveState();
+      syncDraftGuardUi();
       render();
     });
 
@@ -499,11 +570,23 @@
       const input = el(id);
       if (!input) return;
       input.addEventListener('input', () => {
-        setter(parseNokToOre(input.value, getter()));
+        const res = parseStrictNokInput(input.value);
+        if (res.status !== 'ok') {
+          setFieldDraftError(input, res.status === 'missing' ? 'emptyDraftWarn' : 'invalidDraftWarn');
+          return;
+        }
+        setFieldDraftError(input, null);
+        setter(res.ore);
         saveState();
         render();
       });
       input.addEventListener('blur', () => {
+        const res = parseStrictNokInput(input.value);
+        if (res.status !== 'ok') {
+          setFieldDraftError(input, res.status === 'missing' ? 'emptyDraftWarn' : 'invalidDraftWarn');
+          return;
+        }
+        setFieldDraftError(input, null);
         input.value = formatInputNok(getter(), currentLang());
       });
     };
@@ -606,6 +689,7 @@
       if (!undoSnapshot) return;
       state = normalizeState(undoSnapshot);
       undoSnapshot = null;
+      clearAllDraftErrors();
       saveState();
       syncInputsFromState(true);
       render();
@@ -730,6 +814,7 @@
       undoSnapshot = normalizeState(state);
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
       state = normalizeState(SAMPLE_STATE);
+      clearAllDraftErrors();
       syncInputsFromState(true);
       render();
       dialog?.close();
@@ -742,6 +827,7 @@
         localStorage.removeItem(LANG_KEY);
       } catch {}
       el('fatalBanner').hidden = true;
+      clearAllDraftErrors();
       state = normalizeState(SAMPLE_STATE);
       applyLanguage();
     });
@@ -750,6 +836,7 @@
       const next = decodeHashState(location.hash, state);
       if (next) {
         state = next;
+        clearAllDraftErrors();
         saveState();
         syncInputsFromState(true);
         render();
@@ -787,6 +874,42 @@
     try {
       if (navigator.share) { await navigator.share({ title, url: u }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(u); } catch { window.prompt('URL', u); }
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(u);
+        copied = true;
+      }
+    } catch {}
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = u;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.append(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch {}
+    }
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toastText');
+    const dict = (typeof messages !== 'undefined' && (messages[document.documentElement.lang] || messages.en)) || {};
+    if (toast && toastText) {
+      toastText.textContent = copied ? (dict.shareCopied || 'Copied.') : (dict.shareFailed || 'Copy unavailable.');
+      if (typeof toast.showPopover === 'function') {
+        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+        try { toast.showPopover(); } catch {}
+      }
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+        if (typeof toast.hidePopover === 'function') {
+          try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+        }
+      }, 2400);
+    }
   });
 })();

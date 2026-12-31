@@ -35,9 +35,7 @@
 * { box-sizing: border-box; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media screen {
-  [hidden] { display: none !important; }
-}
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -724,6 +722,22 @@ dialog footer { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-
 .footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 .footer-links a { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.draft-alert {
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pending-value {
+  display: none !important;
+}
 
 #toast {
   display: none;
